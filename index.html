@@ -89,6 +89,18 @@ textarea{width:100%;min-height:180px;border-radius:12px;border:1px solid var(--l
 input,select{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--pan2);padding:0 12px;width:100%}
 .how{font-size:15px;color:var(--mut);margin:0}
 #err{color:var(--bl);font-weight:600;margin:0}
+#flt{display:grid;gap:10px;background:var(--pan);border:1px solid var(--line);border-radius:20px;padding:16px}
+.srch{position:relative}
+#oppQ{padding-left:40px;background:var(--pan2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%2397a89f' stroke-width='2.2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='M12.5 12.5 17 17'/%3E%3C/svg%3E") no-repeat 14px center}
+#sugg{position:absolute;left:0;right:0;top:100%;margin:6px 0 0;padding:6px;list-style:none;background:var(--pan2);border:1px solid var(--line);border-radius:14px;z-index:15;max-height:320px;overflow:auto;box-shadow:0 20px 50px -20px #000}
+#sugg li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;border-radius:10px;cursor:pointer;min-height:44px}
+#sugg li.on,#sugg li:hover{background:var(--line)}#sugg li.none{cursor:default;color:var(--mut)}
+#sugg mark{background:none;color:var(--acc);font-weight:800}#sugg small{color:var(--mut);font-size:13px;white-space:nowrap}
+.seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{min-height:38px;border-radius:999px;padding:0 14px;font-size:15px;background:transparent}
+.seg button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+#moreF summary{min-height:40px;font-size:15px;color:var(--mut)}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin-top:8px}.fgrid label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
+.frow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:var(--mut)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chip{min-height:38px;border-radius:999px;padding:0 14px;font-size:15px;font-weight:600;background:transparent}.chip:hover{border-color:var(--acc);color:var(--acc)}
 .an{font-style:normal;font-size:12px;color:var(--go);border:1px solid var(--go);border-radius:6px;padding:0 5px;margin-left:4px}
 #instBtn{margin-top:18px}#iosTip{color:var(--mut);font-size:14px;margin-top:14px}
@@ -109,11 +121,27 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
     <div><label for="depth">Engine strength</label><select id="depth"><option value="q">Quick (~0.3 s a move)</option><option value="s" selected>Standard (~1 s a move)</option><option value="d">Deep (~2.5 s a move)</option></select></div>
   </div>
   <div><span class="how">Or look at a top player:</span><div class="chips" id="stars"></div></div>
-  <div class="row"><button class="go" id="findBtn">Find games</button><select id="gfilter" aria-label="Filter games" style="flex:1 1 140px;width:auto"><option value="">All games</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option><option value="rapid">Rapid</option><option value="daily">Daily</option><option value="won">Wins</option><option value="lost">Losses</option></select></div>
+  <div class="row"><button class="go" id="findBtn">Find games</button></div>
+  </div>
+  <div id="flt" hidden>
+    <div class="srch"><input id="oppQ" type="search" placeholder="Search opponent, e.g. shar…" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sugg" aria-label="Search opponent"><ul id="sugg" role="listbox" hidden></ul></div>
+    <div class="seg" data-f="tc"><button data-v="">All</button><button data-v="bullet">Bullet</button><button data-v="blitz">Blitz</button><button data-v="rapid">Rapid</button><button data-v="daily">Daily</button></div>
+    <div class="seg" data-f="res"><button data-v="">Any result</button><button data-v="won">Won</button><button data-v="lost">Lost</button><button data-v="draw">Drawn</button></div>
+    <div class="seg" data-f="col"><button data-v="">Any colour</button><button data-v="w">White</button><button data-v="b">Black</button></div>
+    <details id="moreF"><summary>More filters</summary><div class="fgrid">
+      <label>Opening<select id="fOpen"><option value="">Any opening</option></select></label>
+      <label>Ended by<select id="fEnd"><option value="">Any ending</option><option value="mate">Checkmate</option><option value="resign">Resignation</option><option value="time">Time</option><option value="draw">Draw</option><option value="abandon">Abandoned</option></select></label>
+      <label>Game type<select id="fRated"><option value="">Rated and casual</option><option value="true">Rated only</option><option value="false">Casual only</option></select></label>
+      <label>Opponent<select id="fElo"><option value="">Any rating</option><option value="hi">Stronger (+50 or more)</option><option value="eq">Similar (±50)</option><option value="lo">Weaker (−50 or more)</option></select></label>
+      <label>Analysis<select id="fAn"><option value="">All games</option><option value="y">Analyzed</option><option value="n">Not analyzed yet</option></select></label>
+      <label>Sort<select id="fSort"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="opp">Strongest opponent</option><option value="upset">Biggest upset wins</option></select></label>
+    </div></details>
+    <div class="frow"><span id="fcount"></span><button id="fClear" class="mini" hidden>Clear filters</button></div>
   </div>
   <p id="gstat" role="status"></p>
   <div id="games"></div>
-  <button id="moreBtn" hidden>Load older games</button>
+  <button id="showMore" hidden>Show more</button>
+  <div class="acts"><button id="moreBtn" hidden>Load older games</button><button id="allBtn" hidden>Load entire history</button></div>
   <details id="pgnBox"><summary>Or paste a PGN</summary>
   <div style="display:grid;gap:10px;margin-top:8px">
   <p class="how">In the chess.com app open the game, tap <b>Share → PGN → Copy</b>, then paste it here.</p>
@@ -215,6 +243,8 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 .rt .m{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:10px;background:var(--pan2);font-weight:600;font-size:15px}
 .rt .m i{flex:none;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-weight:800;font-size:12px}
 .rt .z{opacity:.35}
+.grt{margin-top:8px;display:grid;justify-items:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:6px 14px}.grt b{font:800 20px Sora,sans-serif;color:var(--ink)}.grt span{font-size:12px;color:var(--mut)}
+.fn{font-size:13px;margin-top:12px}
 #opn{margin:0 0 12px}#opn:empty{display:none}
 .mini{min-height:32px;padding:0 10px;font-size:14px}
 .dot2{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
@@ -248,6 +278,6 @@ h3{margin:0 0 10px;font-size:17px}
 
 <footer style="border-top:1px solid var(--line);padding:20px 16px;text-align:center;color:var(--mut);font-size:13px">Blundr · Engine: Stockfish 19 (GPL v3) via stockfish.js · Openings: lichess chess-openings (CC0) · Not affiliated with chess.com</footer>
 <script src="chess.js?v=3"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
