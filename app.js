@@ -286,7 +286,7 @@ function meta(gm){
     const l=gm.loss[i],col=gm.mv[i-1].color;if(l!=null&&!gm.book[i])accs[col].push(accOf(l));
     if(col!==me||!gm.cl[i])continue;cnt[gm.cl[i]]++;
     if(BIG.includes(gm.cl[i])&&gm.bm[i-1]){errs++;ph[phase(gm,i)]++;if(press(gm,i))tp++;const x=explainMove(gm,i);cats[x.cat]=(cats[x.cat]||0)+1;
-      pz.push({fen:gm.fens[i-1],best:gm.bm[i-1].uci,bs:gm.bm[i-1].san,pl:gm.mv[i-1].san,ev:gm.ev[i-1],loss:Math.round(l),cl:gm.cl[i],n:Math.ceil(i/2)+(col==='w'?'.':'...'),vs:me==='w'?gm.h.Black:gm.h.White})}
+      pz.push({fen:gm.fens[i-1],best:gm.bm[i-1].uci,bs:gm.bm[i-1].san,pv:(gm.bm[i-1].ucis||[]).slice(0,8),pl:gm.mv[i-1].san,ev:gm.ev[i-1],loss:Math.round(l),cl:gm.cl[i],n:Math.ceil(i/2)+(col==='w'?'.':'...'),vs:me==='w'?gm.h.Black:gm.h.White})}
   }
   const r=gm.h.Result,res=r==='1/2-1/2'?'draw':r==='1-0'?(me==='w'?'won':'lost'):r==='0-1'?(me==='b'?'won':'lost'):'?';
   const d=(gm.h.UTCDate||gm.h.Date||'').replace(/\./g,'-'),t=Date.parse(d+'T'+(gm.h.UTCTime||'12:00:00')+'Z');
@@ -325,7 +325,7 @@ function pieces(fen){
 }
 function curFen(){return R?(R.after||R.fen):V?(V.k?V.fens[V.k-1]:V.base):G?G.fens[cur]:START}
 function view(){
-  if(R){const a=R.show?[{u:R.best,g:1}]:[];return{last:R.mv||null,badge:R.mv&&!R.checking&&R.ok!=null?{sq:R.mv.to,c:R.ok?'best':'miss'}:null,arrows:a,ev:null,hint:R.hint&&!R.mv?R.best.slice(0,2):null}}
+  if(R){const a=R.show?[{u:R.best,g:1}]:[];return{last:R.mv||R.reply||null,badge:R.mv&&!R.checking&&R.ok!=null?{sq:R.mv.to,c:R.ok?'best':'miss'}:null,arrows:a,ev:null,hint:R.hint&&!R.mv?R.best.slice(0,2):null}}
   if(V){const u=V.ucis[V.k-1],x=V.own?X.get(curFen()):null;
     return{last:u?{from:u.slice(0,2),to:u.slice(2,4)}:null,arrows:V.own?(x&&x.best?[{u:x.best}]:[]):V.ucis[V.k]?[{u:V.ucis[V.k]}]:[],ev:V.own?(x&&x.ev)||null:G.ev[cur]}}
   const m=cur?G.mv[cur-1]:null,c=G.cl[cur];
@@ -349,7 +349,7 @@ function drawBoard(){squares();pieces(curFen());overlay()}
 
 /* ---------- interaction: tap / drag ---------- */
 function sqAt(e){const r=$('bd').getBoundingClientRect(),x=Math.floor((e.clientX-r.left)/r.width*8),y=Math.floor((e.clientY-r.top)/r.height*8);if(x<0||x>7||y<0||y>7)return null;return'abcdefgh'[flip?7-x:x]+((flip?y:7-y)+1)}
-const live=()=>(G||R)&&!(R&&(R.mv||R.checking));
+const live=()=>(G||R)&&!(R&&(R.mv||R.checking||R.cont||R.ready===false||R.done));
 function movable(sq){const fen=curFen(),p=sq&&pieceOn(fen,sq);return !!p&&(p===p.toUpperCase())===(stmOf(fen)>0)}
 let DR=null;
 $('bd').addEventListener('pointerdown',e=>{
@@ -396,9 +396,36 @@ function evalX(fen){
 }
 
 /* ---------- retry / puzzles ---------- */
-const solvedKey=r=>hash(r.fen+r.best);
+const solvedKey=r=>r.k0||hash(r.fen+r.best);
 function solvedSet(){try{return new Set(JSON.parse(ls.get('bz_solved')||'[]'))}catch(e){return new Set()}}
 function markSolved(r){const s=solvedSet();s.add(solvedKey(r));ls.set('bz_solved',JSON.stringify([...s].slice(-2000)))}
+function buildLine(fen,pv){
+  const c=new Chess(fen),out=[];if(!pv||!pv.length)return out;
+  const mv0=c.move({from:pv[0].slice(0,2),to:pv[0].slice(2,4),promotion:pv[0][4]});if(!mv0)return out;out.push(pv[0]);let users=1;
+  for(let j=1;j+1<pv.length&&users<3;j+=2){
+    if(c.game_over())break;
+    const rep=c.move({from:pv[j].slice(0,2),to:pv[j].slice(2,4),promotion:pv[j][4]});if(!rep)break;
+    const t=new Chess(c.fen()),nx=t.move({from:pv[j+1].slice(0,2),to:pv[j+1].slice(2,4),promotion:pv[j+1][4]});if(!nx)break;
+    const forcing=nx.captured||nx.san.includes('+')||nx.san.includes('#')||nx.promotion||rep.captured||rep.san.includes('+');
+    if(!forcing)break;
+    c.move(nx);out.push(pv[j],pv[j+1]);users++;
+  }
+  return out;
+}
+const pzUsers=r=>Math.ceil(r.line.length/2),pzStep=r=>r.step/2+1;
+function setupLine(r,pv){r.line=buildLine(r.fen0,pv);if(!r.line.length)r.line=[r.best];r.best=r.line[0];r.bs=lineOf(r.fen0,[r.best]).sans[0]||r.bs;r.ready=true;if(R===r){drawBoard();moveCard()}}
+async function prepPuzzle(r){
+  r.fen0=r.fen;r.step=0;r.k0=hash(r.fen+r.best);r.wrong=0;
+  if(r.pv&&r.pv.length){setupLine(r,r.pv);return}
+  r.ready=false;const res=await think(r.fen,[16,1200],1);if(R!==r)return;
+  const m=/ pv (.+)$/.exec(res&&res.info||'');setupLine(r,m?m[1].trim().split(' '):[r.best]);
+}
+function advancePz(r){
+  if(R!==r)return;
+  const c=new Chess(r.after),u=r.line[r.step+1],rep=c.move({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});
+  r.fen=c.fen();r.reply=rep;r.mv=null;r.after=null;r.ok=null;r.hint=false;r.show=false;r.ev=null;r.step+=2;
+  r.best=r.line[r.step];r.bs=lineOf(r.fen,[r.best]).sans[0]||r.best;moveSnd(rep&&rep.san);drawBoard();moveCard();
+}
 async function checkRetry(r,mv){
   const s=stmOf(r.fen),pw=x=>s>0?win(x):100-win(x);
   if(uciOf(mv)===r.best){r.ok=true;r.msg="That's the engine's top move."}
@@ -410,10 +437,12 @@ async function checkRetry(r,mv){
     const l=pw(r.ev)-pw(e);r.ok=l<3;
     r.msg=r.ok?`Also strong: the engine rates it about the same as ${r.bs}.`:`That gives away ${Math.round(l)}% winning chance compared with the best move.`;
   }
-  r.checking=false;r.tries++;if(R===r)snd(r.ok?'good':'bad');if(r.ok&&r.tries===1&&!r.hint&&!r.show)markSolved(r);
+  r.checking=false;r.tries++;if(!r.ok)r.wrong=(r.wrong||0)+1;if(r.show||r.hint)r.helped=true;
+  if(r.ok&&uciOf(mv)===r.best&&r.line&&r.step+2<r.line.length){r.cont=true;if(R===r){snd('good');drawBoard();moveCard()}setTimeout(()=>{r.cont=false;advancePz(r)},750);return}
+  if(R===r)snd(r.ok?'good':'bad');if(r.ok){r.done=true;if(!r.wrong&&!r.helped)markSolved(r)}
   if(R===r){drawBoard();moveCard()}
 }
-function retryAt(i){const b=G.bm[i-1];R={player:nameIn(G,G.mv[i-1].color),fen:G.fens[i-1],best:b.uci,bs:b.san,pl:G.mv[i-1].san,cl:G.cl[i],ev:G.ev[i-1],tries:0,src:'game',i};V=null;SEL=null;drawBoard();moveCard()}
+function retryAt(i){const b=G.bm[i-1];R={player:nameIn(G,G.mv[i-1].color),fen:G.fens[i-1],best:b.uci,bs:b.san,pv:b.ucis,pl:G.mv[i-1].san,cl:G.cl[i],ev:G.ev[i-1],tries:0,src:'game',i};V=null;SEL=null;prepPuzzle(R);drawBoard();moveCard()}
 async function startPuzzles(){
   const recs=(await DB.all()).filter(r=>r.meta&&r.meta.user===UN).sort((a,b)=>b.meta.date-a.meta.date),done=solvedSet(),list=[];
   for(const r of recs)for(const p of r.meta.pz)if(!done.has(solvedKey(p)))list.push({...p,player:ls.get('cr_user')||r.meta.user});
@@ -422,7 +451,7 @@ async function startPuzzles(){
   PZ={list:list.slice(0,60),k:0};G=null;V=null;showScreen('rev');loadPuzzle();
 }
 function loadPuzzle(){
-  const p=PZ.list[PZ.k];R={...p,tries:0,src:'pz'};flip=stmOf(p.fen)<0;sqFlip=null;SEL=null;
+  const p=PZ.list[PZ.k];R={...p,tries:0,src:'pz'};flip=stmOf(p.fen)<0;sqFlip=null;SEL=null;prepPuzzle(R);
   $('plTop').innerHTML=`<span>Practice · ${PZ.k+1} of ${PZ.list.length}</span><small>${esc(CL[p.cl][0])}</small>`;
   $('plBot').innerHTML=`<span>${esc(who(p.player).P)} game vs ${esc(p.vs||'opponent')}</span><small>move ${esc(p.n)}</small>`;
   drawBoard();moveCard();
@@ -435,9 +464,13 @@ function lineBtns(L){const base=L.base.split(' '),wt=base[1]==='w';let n=+base[5
 function moveCard(){
   const el=$('mv');
   if(R){
-    const side=stmOf(R.fen)>0?'White':'Black';let s=`<h2>Find the better move</h2><p>${esc(who(R.player).S)} played <b>${esc(R.pl)}</b> here <span class="tag" style="background:${CL[R.cl][1]}">${CL[R.cl][2]} ${CL[R.cl][0]}</span>. ${side} to move: drag or tap a piece.</p>`;
-    if(R.checking)s+=`<p class="how">Checking ${esc(R.mv.san)}…</p>`;
-    else if(R.mv&&R.ok)s+=`<p class="ok">✓ <b>${esc(R.mv.san)}</b>. ${esc(R.msg)}</p><div class="acts">${R.src==='pz'?`<button class="go" id="pzNext">Next puzzle</button>`:`<button class="go" id="rBack">Back to game</button>`}${R.mv.san!==R.bs?`<button id="rShow">Show ${esc(R.bs)}</button>`:''}</div>`;
+    const side=stmOf(R.fen)>0?'White':'Black',tot=R.line?pzUsers(R):1,stp=R.line?pzStep(R):1;
+    let s=R.done&&R.ok&&R.step?`<h2>Solved!</h2><p>${esc(who(R.player).S)} played <b>${esc(R.pl)}</b> in the game. You found all ${tot} moves.</p>`:R.step?`<h2>Keep going</h2><p>${esc(R.reply?R.reply.san:'')} was the reply. Find the next move. <b>Move ${stp} of ${tot}</b></p>`:`<h2>Find the better move</h2><p>${esc(who(R.player).S)} played <b>${esc(R.pl)}</b> here <span class="tag" style="background:${CL[R.cl][1]}">${CL[R.cl][2]} ${CL[R.cl][0]}</span>. ${side} to move: drag or tap a piece.${R.line&&tot>1?` <b>${tot} moves</b> to find.`:''}</p>`;
+    if(R.ready===false)s+=`<p class="how">Preparing the puzzle…</p>`;
+    else if(R.checking)s+=`<p class="how">Checking ${esc(R.mv.san)}…</p>`;
+    else if(R.cont)s+=`<p class="ok">✓ <b>${esc(R.mv.san)}</b>. Correct! Now watch the reply…</p>`;
+    else if(R.mv&&R.ok){const full=R.line&&R.line.length>1?lineOf(R.fen0,R.line).sans:null;
+      s+=`<p class="ok">✓ <b>${esc(R.mv.san)}</b>. ${R.done&&tot>1&&R.step?'Puzzle solved!':esc(R.msg)}</p>${full&&R.done&&R.step?`<p class="how">Full solution: ${esc(full.join(' '))}</p>`:''}<div class="acts">${R.src==='pz'?`<button class="go" id="pzNext">Next puzzle</button>`:`<button class="go" id="rBack">Back to game</button>`}${R.mv.san!==R.bs?`<button id="rShow">Show ${esc(R.bs)}</button>`:''}</div>`}
     else if(R.mv)s+=`<p class="no">✕ <b>${esc(R.mv.san)}</b> isn't it. ${esc(R.msg)}</p><div class="acts"><button class="go" id="rAgain">Try again</button><button id="rShow">Show solution</button></div>`;
     else s+=`<div class="acts">${R.hint?'':`<button id="rHint">Hint</button>`}<button id="rShow">${R.show?'Solution: '+esc(R.bs):'Show solution'}</button>${R.src==='pz'?`<button id="pzSkip">Skip</button><button id="pzEnd">End practice</button>`:`<button id="rBack">Back to game</button>`}</div>`;
     el.innerHTML=s;return;
@@ -1066,6 +1099,7 @@ document.addEventListener('keydown',e=>{if($('rev').hidden||/INPUT|TEXTAREA|SELE
 const ro=new ResizeObserver(()=>{if(G&&!$('rev').hidden)graph()});ro.observe($('gr'));
 if(window.claude&&claude.use)claude.use('sample').then(s=>{sample=s;if(G&&!R&&!V){moveCard();if(G.done)$('coachCard').hidden=false}}).catch(()=>{});
 applySet();setPlat(PLAT);acctInit();
+if(location.hostname==='localhost')window.__fz={R:()=>R};
 {const q=new URLSearchParams(location.search),g=q.get('g'),pk=q.get('p'),m=q.get('m');
  if(g||pk){try{history.replaceState(null,'',location.pathname)}catch(e){}
    if(g)setTimeout(()=>openLink(g,q.get('u')||'',m),0);else unpackPgn(pk).then(t=>start(t,true,'',m)).catch(()=>{$('err').textContent='That shared link looks broken.'})}
