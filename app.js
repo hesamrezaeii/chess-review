@@ -932,6 +932,7 @@ async function acctInit(){
   $('acctBtn').hidden=false;$('comm').hidden=false;
   SB.auth.onAuthStateChange((ev,s)=>{const was=!!SESSION;SESSION=s;if(ev==='PASSWORD_RECOVERY'){AMODE='newpw';setTimeout(openAcct,0);return}if(!!s!==was||ev==='USER_UPDATED')loadMe()});
   const{data}=await SB.auth.getSession();SESSION=data.session;await loadMe();
+  if(/error_code=otp_expired|error=access_denied/.test(location.hash)){try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}openAcct();$('acctMsg').textContent='That link has expired or was already used. Send a new one.'}
 }
 async function loadMe(){
   MEP=null;
@@ -943,38 +944,41 @@ async function loadMe(){
 function acctBtnUI(){const b=$('acctBtn');if(!SESSION){b.textContent='Sign in';b.className='';return}
   const n=(MEP&&(MEP.display_name||MEP.handle))||SESSION.user.email||'?';b.textContent=n.slice(0,1).toUpperCase();b.className='av';b.setAttribute('aria-label','Your account')}
 function openAcct(){renderAcct();$('acctDlg').hidden=false}
-let AMODE='in';
+let AMODE=ls.get('fz_haspw')?'pw':'in';
 const PWF=(id,auto,lbl)=>`<label>${lbl}<span class="pw"><input type="password" id="${id}" name="${auto==='current-password'?'password':'new-password'}" required minlength="8" autocomplete="${auto}"><button type="button" class="mini pwT" aria-label="Show password">Show</button></span></label>`;
 function renderAcct(){
   const d=$('acctBody'),em=esc(ls.get('fz_email')||'');
   if(AMODE==='newpw'&&SESSION){d.innerHTML=`<h2>Choose a new password</h2><form id="newpwF"><input type="email" name="username" autocomplete="username" value="${esc(SESSION.user.email||'')}" hidden>${PWF('npw','new-password','New password <small>at least 8 characters</small>')}<button class="go" type="submit">Save password</button></form><p id="acctMsg" class="how" role="status"></p>`;return}
   if(!SESSION){
-    const tabs=`<div class="seg aseg"><button type="button" data-am="in" class="${AMODE==='in'?'on':''}">Sign in</button><button type="button" data-am="up" class="${AMODE==='up'?'on':''}">Create account</button></div>`;
-    if(AMODE==='reset'){d.innerHTML=`<h2>Reset your password</h2><p class="how">We’ll email you a link to choose a new password.</p><form id="resetF"><label>Email<input type="email" id="loginE" name="username" required autocomplete="username" value="${em}"></label><button class="go" type="submit">Send reset link</button></form><p class="how"><button type="button" class="lnk" data-am="in">Back to sign in</button></p><p id="acctMsg" class="how" role="status"></p>`;return}
-    const up=AMODE==='up';
-    d.innerHTML=`<h2>${up?'Create your Ferzly account':'Sign in to Ferzly'}</h2><p class="how">Link your chess.com and lichess accounts, keep favourites and follow other players. Your browser can save the password, so signing in takes one tap.</p>${tabs}
-    <form id="loginF" method="post" action="#"><label>Email<input type="email" id="loginE" name="username" required autocomplete="username" value="${em}" placeholder="you@example.com"></label>
-    ${PWF('loginP',up?'new-password':'current-password',up?'Password <small>at least 8 characters</small>':'Password')}
-    <button class="go" type="submit">${up?'Create account':'Sign in'}</button></form>
-    ${up?'':'<p class="how"><button type="button" class="lnk" data-am="reset">Forgot password?</button></p>'}<p id="acctMsg" class="how" role="status"></p>`;return}
+    if(AMODE==='reset'){d.innerHTML=`<h2>Reset your password</h2><p class="how">We’ll email you a link. Open it on this device to choose a new password.</p><form id="resetF"><label>Email<input type="email" id="loginE" name="username" required autocomplete="username" value="${em}"></label><button class="go" type="submit">Send reset link</button></form><p class="how"><button type="button" class="lnk" data-am="pw">Back to sign in</button></p><p id="acctMsg" class="how" role="status"></p>`;return}
+    d.innerHTML=`<h2>Sign in to Ferzly</h2><p class="how">Link your chess.com and lichess accounts, keep favourites and follow other players.</p>
+    <form id="linkF"><label>Email<input type="email" id="loginE" name="username" required autocomplete="username" value="${em}" placeholder="you@example.com"></label>
+    <div id="pwRow" ${AMODE==='pw'?'':'hidden'}>${AMODE==='pw'?PWF('loginP','current-password','Password'):''}</div>
+    <button class="go" type="submit">${AMODE==='pw'?'Sign in':'Email me a sign-in link'}</button></form>
+    <p class="how">${AMODE==='pw'?'No password yet, or first time here? <button type="button" class="lnk" data-am="in">Use an email link instead</button><br><button type="button" class="lnk" data-am="reset">Forgot password?</button>':'First time? The link confirms your email and creates your account. After that you can add a password.<br>Already have a password? <button type="button" class="lnk" data-am="pw">Sign in with password</button>'}</p>
+    <p id="acctMsg" class="how" role="status"></p>`;return}
   const p=MEP||{};
-  d.innerHTML=`<h2>${MEP?'Your profile':'Finish your profile'}</h2><p class="how">Signed in as ${esc(SESSION.user.email||'')}. Your handle, name, bio and linked usernames are public; your email is not.</p>
+  const hasPw=!!(SESSION.user.user_metadata&&SESSION.user.user_metadata.has_pw);
+  d.innerHTML=(!hasPw&&!ls.get('fz_nopw_'+SESSION.user.id)?`<div class="pwc"><h3>Add a password <small>optional</small></h3><p class="how">Your email is confirmed. Add a password so next time you can sign in without waiting for an email.</p><form id="newpwF"><input type="email" name="username" autocomplete="username" value="${esc(SESSION.user.email||'')}" hidden>${PWF('npw','new-password','Password <small>at least 8 characters</small>')}<div class="acts"><button class="go" type="submit">Save password</button><button type="button" id="noPw">Not now</button></div></form><p id="pwMsg" class="how" role="status"></p></div>`:'')+`<h2>${MEP?'Your profile':'Finish your profile'}</h2><p class="how">Signed in as ${esc(SESSION.user.email||'')}. Your handle, name, bio and linked usernames are public; your email is not.</p>
     <form id="profF" class="pf">
       <label>Handle<input id="pfH" required pattern="[a-z0-9_]{3,20}" maxlength="20" value="${esc(p.handle||'')}" placeholder="e.g. hesam" autocapitalize="off" spellcheck="false"><small>3–20 characters: a–z, 0–9 and _</small></label>
       <label>Display name<input id="pfN" maxlength="40" value="${esc(p.display_name||'')}"></label>
       <label>chess.com username<input id="pfC" maxlength="40" value="${esc(p.chesscom||'')}" autocapitalize="off" spellcheck="false"></label>
       <label>lichess username<input id="pfL" maxlength="40" value="${esc(p.lichess||'')}" autocapitalize="off" spellcheck="false"></label>
       <label>Bio<textarea id="pfB" maxlength="160" rows="2">${esc(p.bio||'')}</textarea></label>
-      <div class="acts"><button class="go" type="submit">Save profile</button><button type="button" id="chPw">${SESSION.user.user_metadata&&SESSION.user.user_metadata.has_pw?'Change password':'Set a password'}</button>${p.chesscom||p.lichess?'<button type="button" id="myGames">Open my games</button>':''}<button type="button" id="signOut">Sign out</button></div>
+      <div class="acts"><button class="go" type="submit">Save profile</button>${hasPw||ls.get('fz_nopw_'+SESSION.user.id)?`<button type="button" id="chPw">${hasPw?'Change password':'Add a password'}</button>`:''}${p.chesscom||p.lichess?'<button type="button" id="myGames">Open my games</button>':''}<button type="button" id="signOut">Sign out</button></div>
     </form><p id="acctMsg" class="how" role="status"></p>`;
 }
 $('acctBody').addEventListener('submit',async e=>{
   e.preventDefault();const msg=$('acctMsg');
   const em=$('loginE')&&$('loginE').value.trim();if(em)ls.set('fz_email',em);
   const errTxt=m=>/invalid login/i.test(m)?'Wrong email or password.':/not confirmed/i.test(m)?'Please confirm your email first (check your inbox), then sign in.':/already registered|already exists/i.test(m)?'That email already has an account. Sign in instead, or use “Forgot password?”.':/rate|security purposes/i.test(m)?'Too many tries. Wait a minute and try again.':/password/i.test(m)?m:'Something went wrong: '+m;
-  const remember=(pw)=>{try{if(window.PasswordCredential&&navigator.credentials)navigator.credentials.store(new PasswordCredential({id:em||SESSION.user.email,password:pw,name:'Ferzly'}))}catch(_){}};
-  if(e.target.id==='loginF'){const pw=$('loginP').value;msg.textContent=AMODE==='up'?'Creating account…':'Signing in…';
-    if(AMODE==='up'){const{data,error}=await SB.auth.signUp({email:em,password:pw,options:{emailRedirectTo:SITE,data:{has_pw:true}}});
+  const remember=(pw)=>{ls.set('fz_haspw','1');try{if(window.PasswordCredential&&navigator.credentials)navigator.credentials.store(new PasswordCredential({id:em||SESSION.user.email,password:pw,name:'Ferzly'}))}catch(_){}};
+  if(e.target.id==='linkF'&&AMODE!=='pw'){msg.textContent='Sending…';
+    const{error}=await SB.auth.signInWithOtp({email:em,options:{emailRedirectTo:SITE}});
+    msg.textContent=error?errTxt(error.message):'Check your inbox and tap the link. It confirms your email and signs you in.';return}
+  if(e.target.id==='linkF'){const pw=$('loginP').value;msg.textContent=AMODE==='up'?'Creating account…':'Signing in…';
+    if(false){const{data,error}=await SB.auth.signUp({email:em,password:pw,options:{emailRedirectTo:SITE,data:{has_pw:true}}});
       if(error){msg.textContent=errTxt(error.message);return}
       if(data.user&&data.user.identities&&!data.user.identities.length){msg.textContent=errTxt('already registered');return}
       remember(pw);if(!data.session){msg.textContent='Account created. Confirm your email once (check your inbox), then sign in here with your password.';AMODE='in';return}
@@ -984,10 +988,10 @@ $('acctBody').addEventListener('submit',async e=>{
     if(MEP)$('acctDlg').hidden=true;return}
   if(e.target.id==='resetF'){msg.textContent='Sending…';const{error}=await SB.auth.resetPasswordForEmail(em,{redirectTo:SITE});
     msg.textContent=error?errTxt(error.message):'If that email has an account, a reset link is on its way.';return}
-  if(e.target.id==='newpwF'){const pw=$('npw').value;msg.textContent='Saving…';const{error}=await SB.auth.updateUser({password:pw,data:{has_pw:true}});
-    if(error){msg.textContent=errTxt(error.message);return}remember(pw);AMODE='in';
+  if(e.target.id==='newpwF'){const pw=$('npw').value,msg=$('pwMsg')||$('acctMsg');msg.textContent='Saving…';const{error}=await SB.auth.updateUser({password:pw,data:{has_pw:true}});
+    if(error){msg.textContent=errTxt(error.message);return}remember(pw);AMODE='pw';
     try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}
-    await loadMe();renderAcct();$('acctMsg').textContent='Password saved. Next time, sign in with email and password.';return}
+    SESSION=(await SB.auth.getSession()).data.session||SESSION;await loadMe();renderAcct();$('acctMsg').textContent='Password saved. Next time, sign in with your email and password.';return}
   if(e.target.id==='profF'){
     const h=$('pfH').value.trim().toLowerCase();if(!/^[a-z0-9_]{3,20}$/.test(h)){msg.textContent='Handle: 3–20 characters, a–z, 0–9 and _ only.';return}
     const row={id:SESSION.user.id,handle:h,display_name:$('pfN').value.trim()||null,chesscom:$('pfC').value.trim()||null,lichess:$('pfL').value.trim()||null,bio:$('pfB').value.trim()||null};
@@ -999,10 +1003,11 @@ $('acctBody').addEventListener('click',async e=>{
   const am=e.target.closest('[data-am]');if(am){AMODE=am.dataset.am;renderAcct();const f=$('loginE');f&&!f.value?f.focus():$('loginP')&&$('loginP').focus();return}
   if(e.target.classList.contains('pwT')){const i=e.target.previousElementSibling,sh=i.type==='password';i.type=sh?'text':'password';e.target.textContent=sh?'Hide':'Show';e.target.setAttribute('aria-label',sh?'Hide password':'Show password');return}
   if(e.target.id==='chPw'){AMODE='newpw';renderAcct();return}
-  if(e.target.id==='signOut'){await SB.auth.signOut();SESSION=null;await loadMe();$('acctDlg').hidden=true}
+  if(e.target.id==='noPw'){ls.set('fz_nopw_'+SESSION.user.id,'1');renderAcct();return}
+  if(e.target.id==='signOut'){AMODE=ls.get('fz_haspw')?'pw':'in';await SB.auth.signOut();SESSION=null;await loadMe();$('acctDlg').hidden=true}
   if(e.target.id==='myGames'){$('acctDlg').hidden=true;openPlayer(MEP.chesscom?'cc':'li',MEP.chesscom||MEP.lichess)}
 });
-$('acctBtn').onclick=()=>{if(!SB)return;if(AMODE==='reset')AMODE='in';openAcct()};
+$('acctBtn').onclick=()=>{if(!SB)return;if(AMODE==='reset'||AMODE==='newpw')AMODE=ls.get('fz_haspw')?'pw':'in';openAcct()};
 $('acctDlg').addEventListener('click',e=>{if(e.target.id==='acctDlg'||e.target.id==='acctClose')$('acctDlg').hidden=true});
 function openPlayer(plat,u){if(!u)return;goHome();setPlat(plat);$('user').value=u;syncMe();findGames();$('inp').scrollIntoView({behavior:'smooth'})}
 
