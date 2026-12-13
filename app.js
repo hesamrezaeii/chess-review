@@ -539,7 +539,7 @@ let homeY=0;
 function showScreen(s){
   const rev=s==='rev',was=!$('rev').hidden;
   if(rev&&!was)homeY=scrollY;
-  $('hero').hidden=rev;$('inp').hidden=rev;$('ins').hidden=rev||!$('ins').dataset.on;$('rev').hidden=!rev;$('newBtn').hidden=!rev||!!PZ;$('backBtn').hidden=!rev;
+  $('hero').hidden=rev;$('inp').hidden=rev;$('ins').hidden=rev||!$('ins').dataset.on;$('rev').hidden=!rev;$('newBtn').hidden=!rev||!!PZ;if($('comm'))$('comm').hidden=rev||!SB;$('backBtn').hidden=!rev;
   $('rev').classList.toggle('pzm',!!PZ);
   if(rev){scrollTo(0,0);if(location.hash!=='#review')try{history.pushState(null,'','#review')}catch(e){}}
   else{const y=homeY;requestAnimationFrame(()=>scrollTo(0,y));setTimeout(()=>scrollTo(0,y),80)}
@@ -683,6 +683,7 @@ async function findGames(){
     if(!ARCH.length){$('gstat').textContent=u+' has no games yet.';$('findBtn').disabled=false;return}
     await loadMore();
     if(ARCH.length)loadAll(true);else bgMsg(`Full history loaded: ${GAMES.length} games.`);
+    updStar();
   }catch(e){$('gstat').textContent="Couldn't reach '+(PLAT==='cc'?'chess.com':'lichess')+' from here. Inside Claude, username search is blocked: open hesamrezaeii.github.io/chess-review, or paste a PGN below."}
   $('findBtn').disabled=false;
 }
@@ -883,6 +884,118 @@ async function openLink(t,hint,ply){
   return true;
 }
 
+
+/* ---------- accounts (Supabase): sign-in, profiles, follows, favourite players ---------- */
+let SB=null,SESSION=null,MEP=null;
+const ACC_OK=/github\.io$|^localhost$/.test(location.hostname)&&window.FZ_SUPA&&FZ_SUPA.url&&FZ_SUPA.key;
+const ago=t=>{const s=(Date.now()-t)/1000;return s<3600?Math.max(1,Math.round(s/60))+' min ago':s<86400?Math.round(s/3600)+' h ago':Math.round(s/86400)+' d ago'};
+async function acctInit(){
+  if(!ACC_OK){$('acctBtn').hidden=true;$('comm').hidden=true;$('starBtn').hidden=true;return}
+  try{await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='supabase.js?v=1';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}catch(e){return}
+  SB=supabase.createClient(FZ_SUPA.url,FZ_SUPA.key,{auth:{persistSession:true,detectSessionInUrl:true,flowType:'implicit'}});
+  $('acctBtn').hidden=false;$('comm').hidden=false;
+  SB.auth.onAuthStateChange((ev,s)=>{const was=!!SESSION;SESSION=s;if(!!s!==was||ev==='USER_UPDATED')loadMe()});
+  const{data}=await SB.auth.getSession();SESSION=data.session;await loadMe();
+}
+async function loadMe(){
+  MEP=null;
+  if(SESSION){const{data}=await SB.from('profiles').select('*').eq('id',SESSION.user.id).maybeSingle();MEP=data;
+    if(MEP&&MEP.chesscom){ME=MEP.chesscom.toLowerCase();ls.set('cr_me',ME);syncMe()}}
+  acctBtnUI();renderComm();updStar();
+  if(SESSION&&!MEP)openAcct();
+}
+function acctBtnUI(){const b=$('acctBtn');if(!SESSION){b.textContent='Sign in';b.className='';return}
+  const n=(MEP&&(MEP.display_name||MEP.handle))||SESSION.user.email||'?';b.textContent=n.slice(0,1).toUpperCase();b.className='av';b.setAttribute('aria-label','Your account')}
+function openAcct(){renderAcct();$('acctDlg').hidden=false}
+function renderAcct(){
+  const d=$('acctBody');
+  if(!SESSION){d.innerHTML=`<h2>Sign in to Ferzly</h2><p class="how">Create a profile, link your chess.com and lichess accounts, and follow other players. We email you a sign-in link: no password.</p>
+    <form id="loginF"><label>Email<input type="email" id="loginE" required autocomplete="email" placeholder="you@example.com"></label><button class="go" type="submit">Email me a sign-in link</button></form><p id="acctMsg" class="how" role="status"></p>`;return}
+  const p=MEP||{};
+  d.innerHTML=`<h2>${MEP?'Your profile':'Finish your profile'}</h2><p class="how">Signed in as ${esc(SESSION.user.email||'')}. Your handle, name, bio and linked usernames are public; your email is not.</p>
+    <form id="profF" class="pf">
+      <label>Handle<input id="pfH" required pattern="[a-z0-9_]{3,20}" maxlength="20" value="${esc(p.handle||'')}" placeholder="e.g. hesam" autocapitalize="off" spellcheck="false"><small>3–20 characters: a–z, 0–9 and _</small></label>
+      <label>Display name<input id="pfN" maxlength="40" value="${esc(p.display_name||'')}"></label>
+      <label>chess.com username<input id="pfC" maxlength="40" value="${esc(p.chesscom||'')}" autocapitalize="off" spellcheck="false"></label>
+      <label>lichess username<input id="pfL" maxlength="40" value="${esc(p.lichess||'')}" autocapitalize="off" spellcheck="false"></label>
+      <label>Bio<textarea id="pfB" maxlength="160" rows="2">${esc(p.bio||'')}</textarea></label>
+      <div class="acts"><button class="go" type="submit">Save profile</button>${p.chesscom||p.lichess?'<button type="button" id="myGames">Open my games</button>':''}<button type="button" id="signOut">Sign out</button></div>
+    </form><p id="acctMsg" class="how" role="status"></p>`;
+}
+$('acctBody').addEventListener('submit',async e=>{
+  e.preventDefault();const msg=$('acctMsg');
+  if(e.target.id==='loginF'){const em=$('loginE').value.trim();msg.textContent='Sending…';
+    const{error}=await SB.auth.signInWithOtp({email:em,options:{emailRedirectTo:SITE}});
+    msg.textContent=error?(/rate/i.test(error.message)?'Too many emails sent. Try again in an hour.':'Could not send the email: '+error.message):'Check your inbox and tap the link to sign in. You can close this window.';return}
+  if(e.target.id==='profF'){
+    const h=$('pfH').value.trim().toLowerCase();if(!/^[a-z0-9_]{3,20}$/.test(h)){msg.textContent='Handle: 3–20 characters, a–z, 0–9 and _ only.';return}
+    const row={id:SESSION.user.id,handle:h,display_name:$('pfN').value.trim()||null,chesscom:$('pfC').value.trim()||null,lichess:$('pfL').value.trim()||null,bio:$('pfB').value.trim()||null};
+    msg.textContent='Saving…';const{error}=await SB.from('profiles').upsert(row);
+    if(error){msg.textContent=/duplicate|unique/i.test(error.message)?'That handle is taken. Try another.':'Could not save: '+error.message;return}
+    await loadMe();renderAcct();$('acctMsg').textContent='Saved.'}
+});
+$('acctBody').addEventListener('click',async e=>{
+  if(e.target.id==='signOut'){await SB.auth.signOut();SESSION=null;await loadMe();$('acctDlg').hidden=true}
+  if(e.target.id==='myGames'){$('acctDlg').hidden=true;openPlayer(MEP.chesscom?'cc':'li',MEP.chesscom||MEP.lichess)}
+});
+$('acctBtn').onclick=()=>{if(!SB)return;openAcct()};
+$('acctDlg').addEventListener('click',e=>{if(e.target.id==='acctDlg'||e.target.id==='acctClose')$('acctDlg').hidden=true});
+function openPlayer(plat,u){if(!u)return;goHome();setPlat(plat);$('user').value=u;syncMe();findGames();$('inp').scrollIntoView({behavior:'smooth'})}
+
+/* community: search users, follows, feed, favourite players */
+let FOL=[],WATCH=[];
+async function renderComm(){
+  const c=$('commBody');if(!SB)return;
+  if(!SESSION){c.innerHTML=`<div class="dc"><b>Follow your friends</b><p>Sign in to create a profile, link your chess.com account, follow other players and see their latest games.</p><button class="go" id="commIn">Sign in</button></div>`;return}
+  if(!MEP){c.innerHTML=`<p class="how">Finish your profile to start following players.</p>`;return}
+  const[{data:f},{data:w},{count:fc}]=await Promise.all([
+    SB.from('follows').select('followee, profiles!follows_followee_fkey(id,handle,display_name,chesscom,lichess,bio)').eq('follower',MEP.id),
+    SB.from('watched').select('*').eq('user_id',MEP.id).order('created_at',{ascending:false}),
+    SB.from('follows').select('*',{count:'exact',head:true}).eq('followee',MEP.id)]);
+  FOL=(f||[]).map(x=>x.profiles).filter(Boolean);WATCH=w||[];
+  c.innerHTML=`<div class="me-card"><div class="avb">${esc((MEP.display_name||MEP.handle).slice(0,1).toUpperCase())}</div><div><b>${esc(MEP.display_name||MEP.handle)}</b> <small>@${esc(MEP.handle)}</small><br><small>${FOL.length} following · ${fc||0} follower${fc===1?'':'s'}</small></div><button class="mini" id="editP">Edit</button></div>
+    <div class="srch"><input id="pq" type="search" placeholder="Find Ferzly players by handle…" autocomplete="off" aria-label="Find players"></div><div id="pres" class="plist"></div>
+    <h3>Following</h3><div class="plist">${FOL.length?FOL.map(pRow).join(''):'<p class="how">You don’t follow anyone yet. Search above.</p>'}</div>
+    <h3>Favourite players</h3><div class="chips">${WATCH.length?WATCH.map(x=>`<button class="chip" data-wp="${esc(x.platform)}" data-wu="${esc(x.username)}">${esc(x.username)} <small>${x.platform==='cc'?'chess.com':'lichess'}</small></button>`).join(''):'<p class="how" style="margin:0">Look up any player and tap ☆ to add them here.</p>'}</div>
+    <h3>Latest games from people you follow</h3><div id="feed" class="plist"><p class="how">${FOL.some(x=>x.chesscom||x.lichess)?'Loading…':'Their games appear here once they link a chess account.'}</p></div>`;
+  loadFeed();
+}
+const pRow=p=>{const f=FOL.some(x=>x.id===p.id),me=MEP&&p.id===MEP.id;return`<div class="prow"><div class="avb">${esc((p.display_name||p.handle).slice(0,1).toUpperCase())}</div><div class="pi"><b>${esc(p.display_name||p.handle)}</b> <small>@${esc(p.handle)}</small><br><small>${[p.chesscom&&'chess.com: '+esc(p.chesscom),p.lichess&&'lichess: '+esc(p.lichess)].filter(Boolean).join(' · ')||'No chess account linked'}</small></div>${p.chesscom||p.lichess?`<button class="mini" data-games="${esc(p.id)}">Games</button>`:''}${me?'':`<button class="mini${f?'':' go'}" data-fol="${esc(p.id)}">${f?'Following':'Follow'}</button>`}</div>`};
+let PRES=[];
+async function searchProfiles(q){
+  if(!q||q.length<2){$('pres').innerHTML='';PRES=[];return}
+  const{data}=await SB.from('profiles').select('id,handle,display_name,chesscom,lichess').or(`handle.ilike.%${q.replace(/[^a-z0-9_]/gi,'')}%,display_name.ilike.%${q.replace(/[%,()]/g,'')}%`).limit(8);
+  PRES=data||[];$('pres').innerHTML=PRES.length?PRES.map(pRow).join(''):'<p class="how">No Ferzly players match.</p>';
+}
+async function loadFeed(){
+  const el=$('feed');if(!el)return;const items=[];
+  await Promise.all(FOL.slice(0,12).map(async p=>{try{
+    if(p.chesscom){const a=await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(p.chesscom.toLowerCase())}/games/archives`);if(!a.ok)return;const ar=(await a.json()).archives||[];if(!ar.length)return;
+      const r=await fetch(ar[ar.length-1]);if(!r.ok)return;const gs=((await r.json()).games||[]).filter(g=>g.rules==='chess').sort((x,y)=>y.end_time-x.end_time).slice(0,2);
+      gs.forEach(g=>{const w=g.white.username.toLowerCase()===p.chesscom.toLowerCase(),me=w?g.white:g.black,op=w?g.black:g.white;items.push({p,t:g.end_time*1000,res:me.result==='win'?'won':DRAW.includes(me.result)?'drew':'lost',op:op.username,tc:g.time_class,pgn:g.pgn,u:p.chesscom})})}
+    else if(p.lichess){const r=await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(p.lichess)}?max=2&pgnInJson=true&clocks=true&opening=true`,{headers:{Accept:'application/x-ndjson'}});if(!r.ok)return;
+      (await r.text()).split('\n').filter(Boolean).map(l=>liMap(JSON.parse(l))).forEach(g=>{const w=g.white.username.toLowerCase()===p.lichess.toLowerCase(),me=w?g.white:g.black,op=w?g.black:g.white;items.push({p,t:g.end_time*1000,res:me.result==='win'?'won':DRAW.includes(me.result)?'drew':'lost',op:op.username,tc:g.time_class,pgn:g.pgn,u:p.lichess})})}
+  }catch(e){}}));
+  items.sort((a,b)=>b.t-a.t);FEED=items.slice(0,12);
+  el.innerHTML=FEED.length?FEED.map((x,k)=>`<button class="gm" data-feed="${k}" style="--c:${x.res==='won'?'var(--go)':x.res==='lost'?'var(--acc)':'var(--mut)'}"><span><b>${esc(x.p.display_name||x.p.handle)}</b> ${x.res} vs ${esc(x.op)}</span><span class="res">Review</span><small>${esc(x.tc)} · ${ago(x.t)}</small></button>`).join(''):'<p class="how">No recent games from people you follow.</p>';
+}
+let FEED=[];
+$('commBody').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='commIn'||b.id==='editP'){openAcct();return}
+  if(b.dataset.fol){const id=b.dataset.fol,f=FOL.some(x=>x.id===id);b.disabled=true;
+    const r=f?await SB.from('follows').delete().eq('follower',MEP.id).eq('followee',id):await SB.from('follows').insert({follower:MEP.id,followee:id});
+    if(!r.error)await renderComm();else b.disabled=false;return}
+  if(b.dataset.games){const p=[...FOL,...PRES].find(x=>x.id===b.dataset.games);if(p)openPlayer(p.chesscom?'cc':'li',p.chesscom||p.lichess);return}
+  if(b.dataset.wu){openPlayer(b.dataset.wp,b.dataset.wu);return}
+  if(b.dataset.feed!=null){const x=FEED[+b.dataset.feed];if(x)start(x.pgn,false,x.u)}
+});
+$('commBody').addEventListener('input',e=>{if(e.target.id==='pq'){clearTimeout(window._pq);window._pq=setTimeout(()=>searchProfiles(e.target.value.trim()),250)}});
+function updStar(){const b=$('starBtn');if(!SB||!SESSION||!MEP||!UN){b.hidden=true;return}b.hidden=false;const on=WATCH.some(x=>x.platform===PLAT&&x.username.toLowerCase()===UN);b.textContent=on?'★ Favourite':'☆ Favourite';b.classList.toggle('on',on)}
+$('starBtn').onclick=async()=>{if(!SB||!MEP||!UN)return;const name=ls.get('cr_user')||UN,on=WATCH.some(x=>x.platform===PLAT&&x.username.toLowerCase()===UN);
+  if(on)await SB.from('watched').delete().eq('user_id',MEP.id).eq('platform',PLAT).ilike('username',UN);else await SB.from('watched').insert({user_id:MEP.id,platform:PLAT,username:name});
+  await renderComm();updStar()};
+
 /* ---------- wiring ---------- */
 $('user').value=ls.get('cr_user')||'';
 $('depth').value=ls.get('cr_depth')||'s';
@@ -951,7 +1064,7 @@ $('insBody').onclick=e=>{if(e.target.id==='pzBtn')startPuzzles()};
 document.addEventListener('keydown',e=>{if($('rev').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowLeft'){step(-1);e.preventDefault()}if(e.key==='ArrowRight'){step(1);e.preventDefault()}if(e.key==='f'||e.key==='F')flipBoard();});
 const ro=new ResizeObserver(()=>{if(G&&!$('rev').hidden)graph()});ro.observe($('gr'));
 if(window.claude&&claude.use)claude.use('sample').then(s=>{sample=s;if(G&&!R&&!V){moveCard();if(G.done)$('coachCard').hidden=false}}).catch(()=>{});
-applySet();setPlat(PLAT);
+applySet();setPlat(PLAT);acctInit();
 {const q=new URLSearchParams(location.search),g=q.get('g'),pk=q.get('p'),m=q.get('m');
  if(g||pk){try{history.replaceState(null,'',location.pathname)}catch(e){}
    if(g)setTimeout(()=>openLink(g,q.get('u')||'',m),0);else unpackPgn(pk).then(t=>start(t,true,'',m)).catch(()=>{$('err').textContent='That shared link looks broken.'})}
