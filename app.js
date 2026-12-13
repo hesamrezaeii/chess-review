@@ -7,7 +7,7 @@ const CL={book:['Book','#a88865','≡'],brilliant:['Brilliant','#1baaa6','!!'],g
 const ERR=['inaccuracy','mistake','miss','blunder'],BIG=['mistake','miss','blunder'];
 const PL={book:'Book',brilliant:'Brilliant',great:'Great',best:'Best',excellent:'Excellent',good:'Good',inaccuracy:'Inaccuracies',mistake:'Mistakes',miss:'Misses',blunder:'Blunders'};
 const DESC={book:'A known opening move.',brilliant:'A sacrifice the engine agrees with.',great:'The only good move here: every alternative was clearly worse.',best:"The engine's top move.",excellent:'Almost as good as the best move.',good:'Playable, a bit weaker than the best move.'};
-const CATS={mate:'Allowed a forced mate','missed-mate':'Missed a forced mate',hanging:'Left material hanging',fork:'Walked into a fork','missed-fork':'Missed a fork','missed-win':'Missed winning material',positional:'Positional or long-term'};
+const CATS={pin:'Walked into a pin',skewer:'Walked into a skewer',discovered:'Allowed a discovered attack','king-safety':'Weakened the king',development:'Slow development',pawns:'Pawn weaknesses',activity:'Passive pieces',mate:'Allowed a forced mate','missed-mate':'Missed a forced mate',hanging:'Left material hanging',fork:'Walked into a fork','missed-fork':'Missed a fork','missed-win':'Missed winning material',positional:'Positional or long-term'};
 const PRE={q:[12,300],s:[16,900],d:[20,2500]},ENG='sf19';
 const VAL={p:1,n:3,b:3,r:5,q:9,k:0},NAME={p:'pawn',n:'knight',b:'bishop',r:'rook',q:'queen',k:'king'};
 const START='rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -78,6 +78,7 @@ const stmOf=fen=>fen.split(' ')[1]==='w'?1:-1;
 const uciOf=m=>m.from+m.to+(m.promotion||'');
 const tStr=s=>{if(s==null)return'';s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`};
 const secs=s=>s<60?Math.round(s)+'s':tStr(s);
+function linkKey(l){l=String(l||'');if(/chess\.com\/game\//.test(l))return'L'+hash(l);const m=/^https?:\/\/lichess\.org\/([A-Za-z0-9]{8})/.exec(l);return m?'L'+hash('https://lichess.org/'+m[1]):''}
 function hash(s){let h=5381;for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)+s.length.toString(36)}
 
 /* ---------- storage (IndexedDB) ---------- */
@@ -110,7 +111,7 @@ function parse(txt){
   const tc=/^(\d+)(?:\+(\d+(?:\.\d+)?))?$/.exec(h.TimeControl||'');
   if(clk.length===mv.length&&tc){gm.base=+tc[1];gm.inc=tc[2]?+tc[2]:0;
     for(let i=1;i<=mv.length;i++){gm.clk[i]=clk[i-1];const prev=i>2?clk[i-3]:gm.base;gm.spent[i]=Math.max(0,prev-clk[i-1]+gm.inc)}}
-  gm.key=/^https?:\/\/.*\/game\//.test(h.Link||'')?'L'+hash(h.Link):hash((h.Date||'')+'|'+mv.map(m=>m.san).join(' '));
+  gm.key=linkKey(h.Link||h.Site)||hash((h.Date||'')+'|'+mv.map(m=>m.san).join(' '));
   return gm;
 }
 function meOf(gm,u){u=(u||'').toLowerCase();return u&&(gm.h.Black||'').toLowerCase()===u?'b':'w'}
@@ -166,30 +167,93 @@ function forkOf(fen,sq){
 }
 function firstCap(fen,ucis,parity){const c=new Chess(fen);for(let j=0;j<Math.min(4,ucis.length);j++){const mv=c.move({from:ucis[j].slice(0,2),to:ucis[j].slice(2,4),promotion:ucis[j][4]});if(!mv)break;if(j%2===parity&&mv.captured)return mv}return null}
 const amount=x=>x>=9?'a queen or more':x>=5?`${x} points (a rook or more)`:x>=3?`${x} points (a piece)`:x===2?'two pawns':'a pawn';
+/* ---- motif detection helpers ---- */
+const sqOf=(f,r)=>'abcdefgh'[f]+(r+1);
+const pAt=(b,f,r)=>f<0||f>7||r<0||r>7?undefined:b[7-r][f];
+const isWp=p=>p&&p===p.toUpperCase();
+const andList=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+const DIRS={b:[[1,1],[1,-1],[-1,1],[-1,-1]],r:[[1,0],[-1,0],[0,1],[0,-1]]};DIRS.q=[...DIRS.b,...DIRS.r];
+function pinsFrom(fen,sq){
+  const b=boardOf(fen),f0=sq.charCodeAt(0)-97,r0=+sq[1]-1,me=pAt(b,f0,r0);if(!me)return[];
+  const t=me.toLowerCase();if(!DIRS[t])return[];const out=[];
+  for(const[df,dr]of DIRS[t]){let f=f0+df,r=r0+dr,X=null,xs=null;
+    while(pAt(b,f,r)!==undefined){const p=pAt(b,f,r);if(p){if(isWp(p)===isWp(me))break;if(!X){X=p;xs=sqOf(f,r)}else{const Y=p,ys=sqOf(f,r),xv=X.toLowerCase(),yv=Y.toLowerCase();
+          if((yv==='k'||VAL[yv]>VAL[xv])&&xv!=='k'&&VAL[xv]>=3)out.push({kind:'pin',x:xv,xs,y:yv,ys});
+          else if((xv==='k'||VAL[xv]>VAL[yv])&&VAL[yv]>=3)out.push({kind:'skewer',x:xv,xs,y:yv,ys});
+          break}}f+=df;r+=dr}}
+  return out;
+}
+function discFrom(before,after,mover,movedTo){
+  const b=boardOf(after),out=[];
+  for(let r=0;r<8;r++)for(let f=0;f<8;f++){const p=pAt(b,f,r);if(!p||isWp(p)!==(mover==='w')||!DIRS[p.toLowerCase()])continue;const s=sqOf(f,r);if(s===movedTo)continue;
+    const was=new Set(targets(before,s).map(x=>x.sq));for(const x of targets(after,s))if(!was.has(x.sq)&&(x.p==='k'||VAL[x.p]>=3))out.push({by:p.toLowerCase(),on:x.p,sq:x.sq})}
+  return out;
+}
+function motifs(fenBefore,uci,tp='the'){
+  const c=new Chess(fenBefore),mv=c.move({from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci[4]});if(!mv)return{ph:[],kinds:[]};
+  const after=c.fen(),ph=[],kinds=[];
+  if(c.in_checkmate()){ph.push('delivers checkmate');kinds.push('mate');return{ph,kinds,mv}}
+  const fk=forkOf(after,mv.to);if(fk){ph.push(`forks ${tp} ${andList(fk.names)}`);kinds.push('fork')}
+  for(const p of pinsFrom(after,mv.to).slice(0,1)){if(p.kind==='pin'){ph.push(`pins ${tp} ${NAME[p.x]} on ${p.xs} to ${tp==='the'?'the':tp} ${NAME[p.y]}`);kinds.push('pin')}else{ph.push(`skewers ${tp} ${NAME[p.x]}, winning ${tp} ${NAME[p.y]} behind it`);kinds.push('skewer')}}
+  const d=discFrom(fenBefore,after,mv.color,mv.to);if(d.length){ph.push(`opens a discovered attack by the ${NAME[d[0].by]} on ${tp} ${d[0].on==='k'?'king':NAME[d[0].on]}`);kinds.push('discovered')}
+  if(!ph.length){const mvv=VAL[mv.piece]||0,hit=targets(after,mv.to).filter(x=>x.p!=='k'&&VAL[x.p]>mvv&&VAL[x.p]>=3).sort((a,b)=>VAL[b.p]-VAL[a.p])[0];if(hit){ph.push(`attacks ${tp} ${NAME[hit.p]} on ${hit.sq}`);kinds.push('threat')}}
+  if(!ph.length&&mv.san.includes('+'))ph.push('gives check');
+  if(mv.captured&&!ph.length)ph.push(`takes ${tp} ${NAME[mv.captured]}`);
+  return{ph,kinds,mv};
+}
+function pawnFaults(fen,col){
+  const b=boardOf(fen),files=Array(8).fill(0);for(let r=0;r<8;r++)for(let f=0;f<8;f++){const p=pAt(b,f,r);if(p&&p.toLowerCase()==='p'&&isWp(p)===(col==='w'))files[f]++}
+  let doubled=0,iso=0;for(let f=0;f<8;f++){if(files[f]>1)doubled+=files[f]-1;if(files[f]&&!(files[f-1]||0)&&!(files[f+1]||0))iso+=files[f]}return{doubled,iso};
+}
+function mobility(fen,col){const p=fen.split(' ');p[1]=col;p[3]='-';try{return new Chess(p.join(' ')).moves().length}catch(e){return 0}}
+function positional(gm,i,w){
+  const m=gm.mv[i-1],col=m.color,before=gm.fens[i-1],after=gm.fens[i],b=gm.bm[i-1],out=[];let cat='';
+  const cr=before.split(' ')[2],had=col==='w'?/[KQ]/.test(cr):/[kq]/.test(cr),has=col==='w'?/[KQ]/.test(after.split(' ')[2]):/[kq]/.test(after.split(' ')[2]);
+  if(m.piece==='k'&&!m.flags.includes('k')&&!m.flags.includes('q')&&had&&!has&&nonPawn(before)>20){out.push(`Moving the king gives up the right to castle and leaves it stuck in the centre.`);cat='king-safety'}
+  if(!cat&&m.piece==='p'){const bb=boardOf(before),kr=col==='w'?0:7;let kf=-1;for(let f=0;f<8;f++){const p=pAt(bb,f,kr);if(p&&p.toLowerCase()==='k'&&isWp(p)===(col==='w'))kf=f}
+    const mf=m.from.charCodeAt(0)-97;if(kf>=0&&(kf>=6||kf<=2)&&Math.abs(mf-kf)<=1&&nonPawn(before)>20){out.push(`Pushing this pawn weakens the shield in front of ${w.p} king.`);cat='king-safety'}}
+  if(!cat&&i<=18&&m.piece==='q'&&(col==='w'?+m.to[1]>=3:+m.to[1]<=6)){const bb=boardOf(before),r0=col==='w'?0:7;let home=0;for(const f of[1,2,5,6]){const p=pAt(bb,f,r0);if(p&&'nb'.includes(p.toLowerCase())&&isWp(p)===(col==='w'))home++}if(home>=2){out.push(`It brings the queen out early while ${home} minor pieces are still at home.`);cat='development'}}
+  if(!cat&&i<=18&&i>2){const prev=gm.mv[i-3];if(prev&&prev.to===m.from&&m.piece!=='p'&&!m.captured){out.push(`It moves the same piece twice in the opening instead of developing another one.`);cat='development'}}
+  if(!cat&&m.piece==='n'&&/^[ah]/.test(m.to)&&!m.captured){out.push(`A knight on the edge of the board controls few squares.`);cat='activity'}
+  if(!cat){const pa=pawnFaults(before,col),pb=pawnFaults(after,col);if(pb.doubled>pa.doubled){out.push(`It leaves ${w.p} pawns doubled, a long-term weakness.`);cat='pawns'}else if(pb.iso>pa.iso){out.push(`It leaves an isolated pawn that will be hard to defend.`);cat='pawns'}}
+  if(!cat&&b&&b.fens&&b.fens.length){const ma=mobility(after,col),mb=mobility(b.fens[0],col);if(mb-ma>=6){out.push(`${b.san} keeps ${w.p} pieces more active: about ${mb-ma} more moves available afterwards.`);cat='activity'}}
+  return{out,cat};
+}
 function explainMove(gm,i){
   if(gm.ex[i])return gm.ex[i];
   const m=gm.mv[i-1],s=m.color==='w'?1:-1,b=gm.bm[i-1],r=gm.bm[i],evA=gm.ev[i],evB=gm.ev[i-1],out=[],w=who(nameIn(gm,m.color));let cat='positional';
   const mateFor=e=>e&&e.mate!=null&&Math.abs(e.mate)>=1?e.mate*s:null;
-  if(mateFor(evA)!=null&&mateFor(evA)<0&&r){out.push(`This allows a forced mate in ${Math.abs(evA.mate)}: ${r.line.slice(0,5).join(' ')}.`);cat='mate'}
+  if(mateFor(evA)!=null&&mateFor(evA)<0&&r){
+    const L=r.line.slice(0,5),last=r.fens[Math.min(r.fens.length,9)-1],mateUci=r.ucis[Math.min(r.ucis.length,9)-1]||'',mp=last&&mateUci?pieceOn(last,mateUci.slice(2,4)):null,back=mp&&'rq'.includes(mp.toLowerCase())&&/[18]$/.test(mateUci.slice(2,4));
+    out.push(`This allows a forced mate in ${Math.abs(evA.mate)}${back&&Math.abs(evA.mate)<=3?', a back-rank mate':''}: ${L.join(' ')}.`);cat='mate'}
   else if(mateFor(evB)>0&&!(mateFor(evA)>0)&&b){out.push(`${w.S} had a forced mate in ${Math.abs(evB.mate)}, starting with ${b.san} (${b.line.slice(0,5).join(' ')}).`);cat='missed-mate'}
   else{
     if(r&&r.fens&&r.fens.length){
-      const k=Math.min(r.fens.length,4),lost=s*(mat(gm.fens[i])-mat(r.fens[k-1]));
+      let k=Math.min(r.fens.length,4),lost=s*(mat(gm.fens[i])-mat(r.fens[k-1]));
+      if(lost<2&&r.fens.length>4&&(gm.loss[i]||0)>=10){const k2=Math.min(r.fens.length,8),l2=s*(mat(gm.fens[i])-mat(r.fens[k2-1]));if(l2>=2){k=k2;lost=l2}}
       if(lost>=2){
-        const f=forkOf(r.fens[0],r.ucis[0].slice(2,4)),cap=firstCap(gm.fens[i],r.ucis,0),seq=r.line.slice(0,k).join(' ');
-        if(f){out.push(`It allows ${r.line[0]}, a ${f.piece} fork hitting ${w.p} ${f.names.join(' and ')}. After ${seq} ${w.is} down ${amount(lost)}.`);cat='fork'}
-        else if(cap&&cap.to===m.to){out.push(`${w.P} ${NAME[m.piece]} on ${m.to} can simply be taken: after ${seq} ${w.is} down ${amount(lost)}.`);cat='hanging'}
+        const mo=motifs(gm.fens[i],r.ucis[0],w.p),cap=firstCap(gm.fens[i],r.ucis,0),seq=r.line.slice(0,k).join(' ');
+        if(cap&&cap.to===m.to){out.push(`${w.P} ${NAME[m.piece]} on ${m.to} can simply be taken: after ${seq} ${w.is} down ${amount(lost)}.`);cat='hanging'}
+        else if(mo.kinds.length&&mo.kinds[0]!=='mate'){out.push(`It allows ${r.line[0]}, which ${mo.ph[0]}. After ${seq} ${w.is} down ${amount(lost)}.`);cat=mo.kinds[0]==='threat'?'hanging':mo.kinds[0]}
+        else if(false){out.push(`${w.P} ${NAME[m.piece]} on ${m.to} can simply be taken: after ${seq} ${w.is} down ${amount(lost)}.`);cat='hanging'}
         else if(cap){out.push(`This leaves ${w.p} ${NAME[cap.captured]} on ${cap.to} unprotected: ${seq} wins ${amount(lost)}.`);cat='hanging'}
         else{out.push(`After ${seq} ${w.s} lose${w.v} ${amount(lost)}.`);cat='hanging'}
       }
     }
     if(!out.length&&b&&b.fens&&b.fens.length){
-      const k=Math.min(b.fens.length,4),gain=s*(mat(b.fens[k-1])-mat(gm.fens[i-1]));
-      if(gain>=2){const f=forkOf(b.fens[0],b.ucis[0].slice(2,4));
-        if(f){out.push(`${w.S} missed ${b.san}, a ${f.piece} fork on the ${f.names.join(' and ')}. It wins ${amount(gain)}: ${b.line.slice(0,k).join(' ')}.`);cat='missed-fork'}
+      let k=Math.min(b.fens.length,4),gain=s*(mat(b.fens[k-1])-mat(gm.fens[i-1]));
+      if(gain<2&&b.fens.length>4&&(gm.loss[i]||0)>=10){const k2=Math.min(b.fens.length,8),g2=s*(mat(b.fens[k2-1])-mat(gm.fens[i-1]));if(g2>=2){k=k2;gain=g2}}
+      if(gain>=2){const mo=motifs(gm.fens[i-1],b.ucis[0]);
+        if(mo.kinds.length){out.push(`${w.S} missed ${b.san}, which ${andList(mo.ph.slice(0,2))}. It wins ${amount(gain)}: ${b.line.slice(0,k).join(' ')}.`);cat='missed-'+(mo.kinds[0]==='fork'?'fork':'win')}
         else{out.push(`${w.S} missed ${b.san}, which wins ${amount(gain)}: ${b.line.slice(0,k).join(' ')}.`);cat='missed-win'}}
     }
-    if(!out.length)out.push(b?`No material is lost right away, but ${b.san} keeps a better position: ${fmt(evB)} instead of ${fmt(evA)}. The engine's plan: ${b.line.slice(0,4).join(' ')}.`:`The position got worse: ${fmt(evB)} became ${fmt(evA)}.`);
+    if(!out.length&&r&&r.ucis&&r.ucis.length&&(gm.loss[i]||0)>=10){const mo=motifs(gm.fens[i],r.ucis[0],w.p);if(mo.kinds.length&&mo.kinds[0]!=='mate'){out.push(`It allows ${r.line[0]}, which ${mo.ph[0]}.`);cat=mo.kinds[0]==='threat'?'hanging':mo.kinds[0]}}
+    if(!out.length||(cat!=='positional'&&out.length===1&&!/down|wins|lose/.test(out[0]))){
+      const pz=positional(gm,i,w);if(pz.out.length&&cat==='positional'){out.push(...pz.out);cat=pz.cat}
+      if(b){const mo=motifs(gm.fens[i-1],b.ucis[0]);
+        out.push(mo.ph.length?`The better ${b.san} ${andList(mo.ph.slice(0,2))}, keeping ${fmt(evB)} instead of ${fmt(evA)}.`:cat==='activity'?`(${fmt(evB)} instead of ${fmt(evA)}; the engine's plan: ${b.line.slice(0,4).join(' ')}.)`:`${b.san} was stronger: ${fmt(evB)} instead of ${fmt(evA)}. The engine's plan: ${b.line.slice(0,4).join(' ')}.`)}
+      else out.push(`The position got worse: ${fmt(evB)} became ${fmt(evA)}.`);
+    }
   }
   if(gm.cl[i]==='miss')out.push('The opponent had just gone wrong, and this move let them off the hook.');
   if(press(gm,i))out.push(`${w.S} had only ${tStr(before(gm,i))} on the clock.`);
@@ -253,7 +317,7 @@ function pieces(fen){
     let bi=-1,bd=1e9;left.forEach((o,i)=>{if(o.p!==w.p)return;const d=Math.hypot(o.x-w.x,o.y-w.y);if(d<bd){bd=d;bi=i}});
     let o;
     if(bi>=0){o=left.splice(bi,1)[0];o.x=w.x;o.y=w.y;place(o)}
-    else{const el=document.createElement('div');el.className='pc '+(w.p===w.p.toUpperCase()?'pw':'pb');el.textContent=GLY[w.p.toLowerCase()]+'︎';
+    else{const el=document.createElement('div'),wc=w.p===w.p.toUpperCase();el.className='pc '+(wc?'pw w':'pb b')+w.p.toLowerCase();el.innerHTML='<span class="g">'+GLY[w.p.toLowerCase()]+'\uFE0E</span>';
       o={p:w.p,el,x:w.x,y:w.y};el.style.transition='none';place(o);$('pcl').appendChild(el);el.offsetWidth;el.style.transition=''}
     nxt.push(o)}
   left.forEach(o=>o.el.remove());pcs=nxt;
@@ -309,9 +373,11 @@ function endDrag(e,cancel){
 $('bd').addEventListener('pointerup',e=>endDrag(e,false));
 $('bd').addEventListener('pointercancel',e=>endDrag(e,true));
 
-function tryMove(from,to){
-  const fen=curFen(),c=new Chess(fen),mv=c.move({from,to,promotion:'q'});if(!mv)return false;
-  SEL=null;
+function tryMove(from,to,promo){
+  const fen=curFen(),lm=new Chess(fen).moves({square:from,verbose:true}).filter(m=>m.to===to);if(!lm.length)return false;
+  if(lm[0].flags.includes('p')&&!promo){askPromo(from,to,stmOf(fen)>0?'w':'b');return true}
+  const c=new Chess(fen),mv=c.move({from,to,promotion:promo||'q'});if(!mv)return false;
+  SEL=null;if(!R)moveSnd(mv.san);
   if(R){R.after=c.fen();R.mv=mv;R.checking=true;drawBoard();moveCard();checkRetry(R,mv);return true}
   if(!V||!V.own){
     if(V){V={base:V.base,sans:V.sans.slice(0,V.k),fens:V.fens.slice(0,V.k),ucis:V.ucis.slice(0,V.k),k:V.k,own:true,label:'Your line'}}
@@ -343,7 +409,7 @@ async function checkRetry(r,mv){
     const l=pw(r.ev)-pw(e);r.ok=l<3;
     r.msg=r.ok?`Also strong: the engine rates it about the same as ${r.bs}.`:`That gives away ${Math.round(l)}% winning chance compared with the best move.`;
   }
-  r.checking=false;r.tries++;if(r.ok&&r.tries===1&&!r.hint&&!r.show)markSolved(r);
+  r.checking=false;r.tries++;if(R===r)snd(r.ok?'good':'bad');if(r.ok&&r.tries===1&&!r.hint&&!r.show)markSolved(r);
   if(R===r){drawBoard();moveCard()}
 }
 function retryAt(i){const b=G.bm[i-1];R={player:nameIn(G,G.mv[i-1].color),fen:G.fens[i-1],best:b.uci,bs:b.san,pl:G.mv[i-1].san,cl:G.cl[i],ev:G.ev[i-1],tries:0,src:'game',i};V=null;SEL=null;drawBoard();moveCard()}
@@ -421,7 +487,7 @@ function moveList(){
   let h='';
   for(let i=0;i<G.mv.length;i+=2){h+=`<span class="n">${i/2+1}.</span>`;
     for(const j of[i,i+1]){if(j>=G.mv.length){h+='<span></span>';continue}const c=G.cl[j+1],t=c&&(ERR.includes(c)||c==='brilliant'||c==='great')?`<span style="color:${CL[c][1]}"> ${CL[c][2]}</span>`:'';
-      h+=`<button data-i="${j+1}" class="${cur===j+1&&!V&&!R?'on':''}${G.book[j+1]?' bk':''}">${esc(G.mv[j].san)}${t}</button>`}}
+      h+=`<button data-i="${j+1}" class="${cur===j+1&&!V&&!R?'on':''}${G.book[j+1]?' bkm':''}">${esc(G.mv[j].san)}${t}</button>`}}
   const ml=$('ml');ml.innerHTML=h;
   const on=ml.querySelector('.on');if(on){const t=on.offsetTop-ml.offsetTop;if(t<ml.scrollTop||t>ml.scrollTop+ml.clientHeight-on.offsetHeight)ml.scrollTop=t-ml.clientHeight/2}
 }
@@ -465,8 +531,8 @@ let raf=0,pi=-1;
 function paint(i){pi=Math.max(pi,i);if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!G)return;summary();moveList();graph();if(pi>=cur-1&&!V&&!R){drawBoard();moveCard()}pi=-1})}
 function countUp(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;document.querySelectorAll('#sum b[data-n]').forEach(el=>{const t=parseFloat(el.dataset.n);if(isNaN(t))return;const t0=performance.now(),f=n=>{const k=Math.min(1,(n-t0)/900);el.textContent=(t*(1-Math.pow(1-k,3))).toFixed(1);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)})}
 function show(){if(!G)return;drawBoard();moveCard();moveList();graph()}
-function step(d){if(R)return;if(V){V.k=Math.max(0,Math.min(V.fens.length,V.k+d));SEL=null;drawBoard();moveCard()}else go(cur+d)}
-function go(i){if(!G)return;V=null;R=null;SEL=null;cur=Math.max(0,Math.min(G.mv.length,i));show()}
+function step(d){if(R)return;if(V){const k=Math.max(0,Math.min(V.fens.length,V.k+d));if(k===V.k+1)moveSnd(V.sans[k-1]);V.k=k;SEL=null;drawBoard();moveCard()}else go(cur+d)}
+function go(i){if(!G)return;V=null;R=null;SEL=null;const n=Math.max(0,Math.min(G.mv.length,i));if(n===cur+1)moveSnd(G.mv[n-1].san);cur=n;show()}
 
 /* ---------- screens ---------- */
 let homeY=0;
@@ -486,9 +552,9 @@ function goHome(fromPop){
 try{history.scrollRestoration='manual'}catch(e){}
 addEventListener('popstate',()=>{if(location.hash!=='#review')goHome(true)});
 if(location.hash==='#review')try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
-async function start(txt,demo,user){
+async function start(txt,demo,user,ply){
   $('err').textContent='';
-  if(/chess\.com\/(game|live)/.test(txt)&&!/\d\.\s*[a-hNBRQKO]/.test(txt)){$('err').textContent="That's a link, not a PGN. In the chess.com app tap Share → PGN → Copy, and paste that.";return}
+  if(parseLink(txt)&&!/\d\.\s*[a-hNBRQKO]/.test(txt)){await openLink(txt,user||ls.get('cr_user')||'',ply);return}
   const gm=parse(txt);
   if(!gm){$('err').textContent="Couldn't read that PGN. Make sure you copied the whole thing, including the moves.";return}
   if(BT){BT.dead=true;BT=null;stopEngine();$('batchBtn').textContent=`Analyze ${whoU().p} last 20 games`}
@@ -499,8 +565,8 @@ async function start(txt,demo,user){
   G=gm;cur=0;sqFlip=null;V=null;R=null;PZ=null;SEL=null;flip=G.me==='b';
   showScreen('rev');$('coachCard').hidden=true;$('coach').textContent='';
   const rec=await DB.get(gm.key);
-  if(rec&&rec.v===ENG){loadInto(G,rec);G.meta=rec.meta;players();summary();show();$('prog').hidden=true;if(sample)$('coachCard').hidden=false;countUp();return}
-  players();summary();show();analyze();
+  if(rec&&rec.v===ENG){loadInto(G,rec);G.meta=rec.meta;players();summary();show();$('prog').hidden=true;if(sample)$('coachCard').hidden=false;countUp();if(ply)go(+ply);return}
+  players();summary();show();if(ply)go(+ply);analyze();
 }
 async function analyze(){
   const tok=TOK={dead:false},pk=$('depth').value,pre=PRE[pk]||PRE.s,gm=G,t0=Date.now();let did=0;
@@ -517,7 +583,7 @@ let ARCH=[],GAMES=[];
 const DRAW=['agreed','repetition','stalemate','insufficient','50move','timevsinsufficient'];
 const isW=g=>g.white.username.toLowerCase()===UN;
 function gres(g){const me=isW(g)?g.white:g.black;return me.result==='win'?'won':DRAW.includes(me.result)?'draw':'lost'}
-const gOpen=g=>slugName(g.eco||(/\[ECOUrl "([^"]+)"/.exec(g.pgn)||[])[1]);
+const gOpen=g=>g._open||slugName(g.eco||(/\[ECOUrl "([^"]+)"/.exec(g.pgn)||[])[1]);
 let ALLV=false;
 const F={q:'',exact:'',tc:'',res:'',col:'',open:'',end:'',rated:'',elo:'',an:'',sort:'new'};let SHOW=40;
 const oppOf=g=>isW(g)?g.black:g.white,meIn=g=>isW(g)?g.white:g.black;
@@ -581,11 +647,10 @@ function suggest(){
   $('sugg').hidden=false;$('oppQ').setAttribute('aria-expanded','true');
 }
 function pickSug(u){$('oppQ').value=u;F.exact=u;F.q=u.toLowerCase();hideSug();SHOW=40;renderGames()}
-function keyOf(g){const m=/\[Link "([^"]+)"\]/.exec(g.pgn);const l=m?m[1]:g.url;return /\/game\//.test(l||'')?'L'+hash(l):''}
+function keyOf(g){const m=/\[Link "([^"]+)"\]/.exec(g.pgn);return linkKey(m?m[1]:g.url)}
 async function loadMore(){
   const btn=$('moreBtn');btn.disabled=true;let added=0,months=0;
-  try{while(ARCH.length&&added<20&&months<3){const url=ARCH.shift();months++;const r=await fetch(url);if(!r.ok)throw new Error(r.status);const j=await r.json();
-    const gs=(j.games||[]).filter(g=>g.rules==='chess'&&g.pgn).sort((a,b)=>b.end_time-a.end_time);GAMES.push(...gs);added+=gs.length}}
+  try{while(ARCH.length&&added<20&&months<3){months++;const gs=(await fetchNext()).sort((a,b)=>b.end_time-a.end_time);GAMES.push(...gs);added+=gs.length}}
   catch(e){$('gstat').textContent="Couldn't load games from chess.com. Check your connection and try again."}
   btn.disabled=false;fillOpenings();await renderGames();renderIns();
 }
@@ -596,8 +661,8 @@ async function loadAll(auto){
   const tok=LA={dead:false,un:UN};b.textContent='Stop loading';let n=0;
   while(ARCH.length&&!tok.dead&&UN===tok.un){
     if(auto&&GAMES.length>=CAP)break;
-    const url=ARCH.shift(),msg=`Loading full history… ${GAMES.length} games so far, ${ARCH.length+1} month${ARCH.length?'s':''} to go`;bgMsg(msg);if(ALLV)$('gstat').textContent=msg;
-    try{const r=await fetch(url);if(!r.ok)throw 0;const j=await r.json();if(UN!==tok.un)return;GAMES.push(...(j.games||[]).filter(g=>g.rules==='chess'&&g.pgn))}catch(e){ARCH.unshift(url);break}
+    const msg=PLAT==='cc'?`Loading full history… ${GAMES.length} games so far, ${ARCH.length} month${ARCH.length>1?'s':''} to go`:`Loading full history… ${GAMES.length} games so far`;bgMsg(msg);if(ALLV)$('gstat').textContent=msg;
+    try{const gs=await fetchNext();if(UN!==tok.un)return;GAMES.push(...gs)}catch(e){break}
     if(++n%4===0){GAMES.sort((a,c)=>c.end_time-a.end_time);fillOpenings();renderGames()}
   }
   if(UN!==tok.un)return;
@@ -606,16 +671,19 @@ async function loadAll(auto){
   fillOpenings();await renderGames();renderIns();
 }
 async function findGames(){
-  const u=$('user').value.trim();if(!u){$('err').textContent='Type a chess.com username, or tap a player below.';return}
+  const u=$('user').value.trim();if(!u){$('err').textContent=PLAT==='cc'?'Type a chess.com username, or tap a player below.':'Type a lichess username.';return}
+  if(parseLink(u)){$('user').value=ls.get('cr_user')||'';await openLink(u,ls.get('cr_user')||'');return}
   $('err').textContent='';ls.set('cr_user',u);UN=u.toLowerCase();GAMES=[];ARCH=[];ALLV=false;if(LA){LA.dead=true;LA=null}bgMsg('');Object.assign(F,{q:'',exact:'',tc:'',res:'',col:'',open:'',end:'',rated:'',elo:'',an:'',sort:'new'});$('oppQ').value='';['fEnd','fRated','fElo','fAn'].forEach(id=>$(id).value='');$('fSort').value='new';SHOW=40;$('games').innerHTML='';$('gstat').textContent='Looking up '+u+'…';$('findBtn').disabled=true;
-  try{const r=await fetch('https://api.chess.com/pub/player/'+encodeURIComponent(UN)+'/games/archives');
+  try{
+    if(PLAT==='li'){const r=await fetch('https://lichess.org/api/user/'+encodeURIComponent(UN));if(r.status===404){$('gstat').textContent='No lichess player called '+u+'.';$('findBtn').disabled=false;return}if(!r.ok)throw new Error(r.status);ARCH=[{until:0}]}
+    else{const r=await fetch('https://api.chess.com/pub/player/'+encodeURIComponent(UN)+'/games/archives');
     if(r.status===404){$('gstat').textContent='No chess.com player called '+u+'.';$('findBtn').disabled=false;return}
     if(!r.ok)throw new Error(r.status);
-    ARCH=((await r.json()).archives||[]).slice().reverse();
+    ARCH=((await r.json()).archives||[]).slice().reverse()}
     if(!ARCH.length){$('gstat').textContent=u+' has no games yet.';$('findBtn').disabled=false;return}
     await loadMore();
     if(ARCH.length)loadAll(true);else bgMsg(`Full history loaded: ${GAMES.length} games.`);
-  }catch(e){$('gstat').textContent="Couldn't reach chess.com from here. Inside Claude, username search is blocked: open hesamrezaeii.github.io/chess-review, or paste a PGN below."}
+  }catch(e){$('gstat').textContent="Couldn't reach '+(PLAT==='cc'?'chess.com':'lichess')+' from here. Inside Claude, username search is blocked: open hesamrezaeii.github.io/chess-review, or paste a PGN below."}
   $('findBtn').disabled=false;
 }
 
@@ -702,6 +770,119 @@ ${rows}`;
   btn.disabled=false;
 }
 
+
+/* ---------- settings: board, pieces, sound ---------- */
+const SET={board:ls.get('fz_board')||'green',pieces:ls.get('fz_pieces')||'cb',snd:ls.get('fz_snd')!=='0'};
+function applySet(){document.documentElement.dataset.board=SET.board;document.body.classList.toggle('ps-cb',SET.pieces==='cb');document.body.classList.toggle('ps-txt',SET.pieces!=='cb');
+  document.querySelectorAll('#setDlg [data-board]').forEach(b=>b.classList.toggle('on',b.dataset.board===SET.board));
+  document.querySelectorAll('#setDlg [data-pieces]').forEach(b=>b.classList.toggle('on',b.dataset.pieces===SET.pieces));
+  $('sndT').checked=SET.snd}
+function saveSet(){ls.set('fz_board',SET.board);ls.set('fz_pieces',SET.pieces);ls.set('fz_snd',SET.snd?'1':'0');applySet()}
+
+/* ---------- sounds (synthesized) ---------- */
+let AC=null;
+function snd(kind){if(!SET.snd)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const t=AC.currentTime;
+  const tone=(f,d,v,type='sine',w=0)=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,t+w);g.gain.exponentialRampToValueAtTime(.001,t+w+d);o.connect(g).connect(AC.destination);o.start(t+w);o.stop(t+w+d+.02)};
+  const knock=(d,v,fq)=>{const b=AC.createBuffer(1,Math.floor(AC.sampleRate*d),AC.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/a.length,5);const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();f.type='bandpass';f.frequency.value=fq;f.Q.value=.9;g.gain.value=v;s.buffer=b;s.connect(f).connect(g).connect(AC.destination);s.start()};
+  if(kind==='move')knock(.07,1.6,1500);
+  else if(kind==='capture'){knock(.1,2.2,800);tone(150,.09,.25,'triangle')}
+  else if(kind==='check'){knock(.07,1.6,1500);tone(880,.14,.07,'sine',.03)}
+  else if(kind==='good'){tone(660,.12,.12);tone(990,.2,.12,'sine',.1)}
+  else if(kind==='bad'){tone(320,.16,.12,'triangle');tone(230,.24,.12,'triangle',.12)}}catch(e){}}
+const moveSnd=san=>snd(/[+#]/.test(san||'')?'check':(san||'').includes('x')?'capture':'move');
+
+/* ---------- promotion picker ---------- */
+function askPromo(from,to,col){
+  const[x,y]=pos(to),down=y>3,pr=$('promo');
+  pr.innerHTML=['q','r','b','n'].map((p,k)=>`<button data-p="${p}" class="pc ${col==='w'?'pw':'pb'} ${col}${p}" style="left:${x*12.5}%;top:${(down?y-k:y+k)*12.5}%" aria-label="Promote to ${NAME[p]}"><span class="g">${GLY[p]}\uFE0E</span></button>`).join('');
+  pr.hidden=false;pr.dataset.from=from;pr.dataset.to=to;
+}
+$('promo').addEventListener('pointerdown',e=>e.stopPropagation());
+$('promo').addEventListener('pointerup',e=>e.stopPropagation());
+$('promo').onclick=e=>{const b=e.target.closest('button');const pr=$('promo');pr.hidden=true;if(b)tryMove(pr.dataset.from,pr.dataset.to,b.dataset.p);else drawBoard()};
+
+/* ---------- sharing ---------- */
+const SITE=/github\.io$|^localhost$/.test(location.hostname)?location.origin+location.pathname:'https://hesamrezaeii.github.io/chess-review/';
+const b64u=u8=>{let s='';for(let i=0;i<u8.length;i+=8192)s+=String.fromCharCode.apply(null,u8.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+const ub64=t=>{const s=atob(t.replace(/-/g,'+').replace(/_/g,'/'));const u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u};
+async function packPgn(t){try{const b=await new Response(new Blob([t]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer();return'z'+b64u(new Uint8Array(b))}catch(e){return'p'+b64u(new TextEncoder().encode(t))}}
+async function unpackPgn(t){const u=ub64(t.slice(1));if(t[0]==='p')return new TextDecoder().decode(u);return await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text()}
+async function shareLink(){
+  if(!G)return'';const link=G.h.Link||(/lichess\.org\/\w{8}/.test(G.h.Site||'')?G.h.Site:'');
+  const q=new URLSearchParams();if(link){q.set('g',link);q.set('u',nameIn(G,G.me))}else q.set('p',await packPgn(G.pgn));if(cur)q.set('m',cur);
+  return SITE+'?'+q.toString();
+}
+function pieceImg(code){const d=document.createElement('div');d.className='pc '+code;d.style.cssText='position:absolute;left:-999px;width:10px;height:10px';document.body.classList.contains('ps-cb')||d.classList.add('force-cb');const wrap=document.createElement('div');wrap.className='ps-cb';wrap.appendChild(d);document.body.appendChild(wrap);const bg=getComputedStyle(d).backgroundImage;wrap.remove();const m=/url\("?(.+?)"?\)$/.exec(bg);return m?m[1]:''}
+async function shareImage(){
+  const fen=curFen(),S=100,c=document.createElement('canvas');c.width=S*8;c.height=S*8+90;const x=c.getContext('2d');
+  const cs=getComputedStyle(document.documentElement),lt=cs.getPropertyValue('--lt').trim()||'#dfe6d6',dk=cs.getPropertyValue('--dk').trim()||'#4f7a63';
+  x.fillStyle='#0b1210';x.fillRect(0,0,c.width,c.height);
+  for(let r=0;r<8;r++)for(let f=0;f<8;f++){const[X,Y]=pos('abcdefgh'[f]+(r+1));x.fillStyle=(f+r)%2?lt:dk;x.fillRect(X*S,Y*S,S,S)}
+  const v=view();if(v.last)for(const q of[v.last.from,v.last.to]){const[X,Y]=pos(q);x.fillStyle='rgba(245,215,60,.45)';x.fillRect(X*S,Y*S,S,S)}
+  const b=boardOf(fen),imgs={};
+  await Promise.all(['wp','wn','wb','wr','wq','wk','bp','bn','bb','br','bq','bk'].map(k=>new Promise(res=>{const im=new Image();im.onload=()=>{imgs[k]=im;res()};im.onerror=res;im.src=pieceImg(k)})));
+  for(let r=0;r<8;r++)for(let f=0;f<8;f++){const p=b[7-r][f];if(!p)continue;const k=(p===p.toUpperCase()?'w':'b')+p.toLowerCase(),[X,Y]=pos('abcdefgh'[f]+(r+1));if(imgs[k])x.drawImage(imgs[k],X*S+4,Y*S+4,S-8,S-8)}
+  for(const a of v.arrows){const[p1,q1]=pos(a.u.slice(0,2)),[p2,q2]=pos(a.u.slice(2,4));const ax=(p1+.5)*S,ay=(q1+.5)*S,bx=(p2+.5)*S,by=(q2+.5)*S,an=Math.atan2(by-ay,bx-ax);
+    x.strokeStyle=x.fillStyle=a.g?'#3ccf7e':'#4d8df0';x.lineWidth=16;x.lineCap='round';x.globalAlpha=.9;x.beginPath();x.moveTo(ax,ay);x.lineTo(bx-Math.cos(an)*30,by-Math.sin(an)*30);x.stroke();
+    x.beginPath();x.moveTo(bx,by);x.lineTo(bx-Math.cos(an-.5)*42,by-Math.sin(an-.5)*42);x.lineTo(bx-Math.cos(an+.5)*42,by-Math.sin(an+.5)*42);x.fill();x.globalAlpha=1}
+  if(v.badge&&CL[v.badge.c]){const[X,Y]=pos(v.badge.sq);x.fillStyle=CL[v.badge.c][1];x.beginPath();x.arc(X*S+S-12,Y*S+14,24,0,7);x.fill();x.strokeStyle='#fff';x.lineWidth=4;x.stroke();x.fillStyle='#fff';x.font='800 22px Figtree,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(CL[v.badge.c][2],X*S+S-12,Y*S+15)}
+  const m=cur&&G?G.mv[cur-1]:null,cl=G&&G.cl[cur],label=m?`${Math.ceil(cur/2)}${m.color==='w'?'.':'...'} ${m.san}${cl&&CL[cl]?'  '+CL[cl][2]+' '+CL[cl][0]:''}`:'Ferzly';
+  x.fillStyle='#eef3ee';x.font='800 34px Sora,Figtree,sans-serif';x.textAlign='left';x.textBaseline='middle';x.fillText(label,24,S*8+46);
+  x.fillStyle='#ff5a5f';x.font='800 26px Sora,Figtree,sans-serif';x.textAlign='right';x.fillText('Ferzly ♛',S*8-24,S*8+46);
+  const blob=await new Promise(r=>c.toBlob(r,'image/png'));const file=new File([blob],'ferzly-position.png',{type:'image/png'});
+  try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Ferzly'});return 'Shared.'}}catch(e){if(e&&e.name==='AbortError')return''}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ferzly-position.png';document.body.appendChild(a);a.click();a.remove();return 'Image downloaded.'}catch(e){return 'Your browser blocked the download.'}
+}
+async function doShare(kind){
+  const msg=$('shMsg');msg.textContent='';
+  if(kind==='img'){msg.textContent=await shareImage();return}
+  const url=await shareLink();
+  try{if(navigator.share&&/Mobi|Android|iPhone|iPad/.test(navigator.userAgent)){await navigator.share({url,title:'Ferzly review'});msg.textContent='Shared.';return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);msg.textContent='Link copied.'}catch(e){msg.innerHTML='Copy this link: <input readonly value="'+esc(url)+'" onclick="this.select()">'}
+}
+
+/* ---------- platforms: chess.com + lichess, and game links ---------- */
+let PLAT=ls.get('fz_plat')||'cc';
+function setPlat(p){PLAT=p;ls.set('fz_plat',p);document.querySelectorAll('#plat button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+  $('starsWrap').hidden=p!=='cc';$('userL').textContent=p==='cc'?'chess.com username':'lichess username'}
+const LI_DRAW={stalemate:'stalemate'};
+function liMap(j){
+  const P=j.players||{},nm=x=>x&&x.user&&x.user.name||(x&&x.aiLevel?'Stockfish level '+x.aiLevel:'Anonymous');
+  const lose=j.status==='mate'?'checkmated':j.status==='outoftime'?'timeout':j.status==='timeout'?'abandoned':'resigned',dr=LI_DRAW[j.status]||'agreed';
+  const res=c=>!j.winner?dr:j.winner===c?'win':lose;
+  return{url:'https://lichess.org/'+j.id,pgn:j.pgn,time_class:{classical:'rapid',correspondence:'daily',ultraBullet:'bullet'}[j.speed]||j.speed,rated:!!j.rated,rules:j.variant==='standard'?'chess':j.variant,
+    end_time:Math.round((j.lastMoveAt||j.createdAt)/1000),created:j.createdAt,white:{username:nm(P.white),rating:P.white&&P.white.rating||0,result:res('white')},black:{username:nm(P.black),rating:P.black&&P.black.rating||0,result:res('black')},_open:j.opening&&j.opening.name}}
+async function fetchNext(){
+  if(PLAT==='cc'){const url=ARCH.shift();const r=await fetch(url);if(!r.ok){ARCH.unshift(url);throw 0}const j=await r.json();return(j.games||[]).filter(g=>g.rules==='chess'&&g.pgn)}
+  const c=ARCH.shift(),r=await fetch(`https://lichess.org/api/games/user/${encodeURIComponent(UN)}?max=100&pgnInJson=true&clocks=true&opening=true${c.until?'&until='+c.until:''}`,{headers:{Accept:'application/x-ndjson'}});
+  if(!r.ok){ARCH.unshift(c);throw 0}
+  const js=(await r.text()).split('\n').filter(Boolean).map(l=>JSON.parse(l));
+  if(js.length===100)ARCH.push({until:Math.min(...js.map(j=>j.createdAt))-1});
+  return js.filter(j=>j.variant==='standard'&&j.pgn&&!['aborted','noStart','created','started'].includes(j.status)).map(liMap);
+}
+function parseLink(t){t=String(t||'').trim();let m=/chess\.com\/(?:analysis\/)?game\/(live|daily)\/(\d+)/.exec(t);if(m)return{site:'cc',kind:m[1],id:m[2],url:`https://www.chess.com/game/${m[1]}/${m[2]}`};
+  m=/lichess\.org\/([A-Za-z0-9]{8})(?:[A-Za-z0-9]{4})?\b/.exec(t);if(m&&!/lichess\.org\/(api|study|tv|@|training|analysis)/.test(t))return{site:'li',id:m[1]};return null}
+async function openLink(t,hint,ply){
+  const L=parseLink(t);if(!L)return false;const st=msg=>{$('err').textContent=msg};
+  st('Opening that game…');
+  try{
+    if(L.site==='li'){const r=await fetch(`https://lichess.org/game/export/${L.id}?clocks=true&opening=true`,{headers:{Accept:'application/x-chess-pgn'}});if(!r.ok)throw new Error('nf');const pgn=await r.text();st('');await start(pgn,false,hint||'',ply);return true}
+    const hit=GAMES.find(g=>/\/(\d+)$/.exec(g.url||'')?.[1]===L.id);if(hit){st('');await start(hit.pgn,false,UN,ply);return true}
+    const cands=[...new Set([hint,UN].filter(Boolean).map(x=>x.toLowerCase()))];
+    try{const r=await fetch(`https://www.chess.com/callback/${L.kind}/game/${L.id}`);if(r.ok){const j=await r.json();const p=j.players||{};[p.top,p.bottom].forEach(x=>x&&x.username&&cands.push(x.username.toLowerCase()))}}catch(e){}
+    if(!cands.length){st('To open a chess.com link, type the username of one of the players above first, then paste the link again.');return true}
+    for(const u of cands){
+      const ar=await fetch(`https://api.chess.com/pub/player/${encodeURIComponent(u)}/games/archives`);if(!ar.ok)continue;
+      const months=((await ar.json()).archives||[]).reverse().slice(0,48);
+      for(let k=0;k<months.length;k++){st(`Looking for the game in ${u}'s history… (${k+1}/${months.length} months)`);
+        const r=await fetch(months[k]);if(!r.ok)continue;const g=((await r.json()).games||[]).find(x=>(x.url||'').endsWith('/'+L.id));
+        if(g){st('');await start(g.pgn,false,u,ply);return true}}
+    }
+    st("Couldn't find that game. Check that one of the players' usernames is typed above, and that the game is finished.");
+  }catch(e){st("Couldn't open that link. Check your connection, or paste the game's PGN instead.")}
+  return true;
+}
+
 /* ---------- wiring ---------- */
 $('user').value=ls.get('cr_user')||'';
 $('depth').value=ls.get('cr_depth')||'s';
@@ -751,6 +932,14 @@ $('clk').onclick=e=>{const b=e.target.closest('i[data-i]');if(b)go(+b.dataset.i)
 $('gr').onclick=e=>{if(!G)return;const r=$('gr').getBoundingClientRect();go(Math.round((e.clientX-r.left)/r.width*(G.fens.length-1)))};
 $('opn').onclick=e=>{if(e.target.id==='reBtn'&&G){G.ev=[];G.bm=[];G.cl=[];G.loss=[];G.ex=[];G.done=false;G.cached=null;summary();show();analyze()}};
 $('coachBtn').onclick=coach;
+$('setBtn').onclick=()=>{$('setDlg').hidden=false};
+$('setDlg').onclick=e=>{const b=e.target.closest('button');if(e.target.id==='setDlg'||e.target.id==='setClose'){$('setDlg').hidden=true;return}if(!b)return;if(b.dataset.board)SET.board=b.dataset.board;if(b.dataset.pieces)SET.pieces=b.dataset.pieces;saveSet();if(G||R)drawBoard()};
+$('sndT').onchange=()=>{SET.snd=$('sndT').checked;saveSet();if(SET.snd)snd('move')};
+$('shBtn').onclick=e=>{e.stopPropagation();$('shMenu').hidden=!$('shMenu').hidden;$('shMsg').textContent=''};
+$('shMenu').onclick=e=>{const b=e.target.closest('button');if(b)doShare(b.dataset.s)};
+document.addEventListener('click',e=>{if(!$('shMenu').hidden&&!e.target.closest('#shMenu,#shBtn'))$('shMenu').hidden=true});
+$('plat').onclick=e=>{const b=e.target.closest('button');if(!b||b.dataset.p===PLAT)return;setPlat(b.dataset.p);$('user').value='';$('isMe').checked=false;GAMES=[];ARCH=[];UN='';renderGames();$('dash').hidden=true;$('ins').hidden=true;$('gstat').textContent=''};
+$('pgn').addEventListener('paste',e=>{const t=(e.clipboardData||window.clipboardData)?.getData('text')||'';if(parseLink(t)&&!/\d\.\s*[a-hNBRQKO]/.test(t)){e.preventDefault();$('pgn').value=t;openLink(t,ls.get('cr_user')||'')}});
 function flipBoard(){
   if($('rev').hidden)return;flip=!flip;sqFlip=null;SEL=null;
   if(G&&!PZ)players();else{const t=$('plTop').innerHTML;$('plTop').innerHTML=$('plBot').innerHTML;$('plBot').innerHTML=t}
@@ -762,7 +951,11 @@ $('insBody').onclick=e=>{if(e.target.id==='pzBtn')startPuzzles()};
 document.addEventListener('keydown',e=>{if($('rev').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowLeft'){step(-1);e.preventDefault()}if(e.key==='ArrowRight'){step(1);e.preventDefault()}if(e.key==='f'||e.key==='F')flipBoard();});
 const ro=new ResizeObserver(()=>{if(G&&!$('rev').hidden)graph()});ro.observe($('gr'));
 if(window.claude&&claude.use)claude.use('sample').then(s=>{sample=s;if(G&&!R&&!V){moveCard();if(G.done)$('coachCard').hidden=false}}).catch(()=>{});
-if(UN&&location.protocol==='https:'&&!/claude/.test(location.hostname))setTimeout(findGames,0);else renderIns();
+applySet();setPlat(PLAT);
+{const q=new URLSearchParams(location.search),g=q.get('g'),pk=q.get('p'),m=q.get('m');
+ if(g||pk){try{history.replaceState(null,'',location.pathname)}catch(e){}
+   if(g)setTimeout(()=>openLink(g,q.get('u')||'',m),0);else unpackPgn(pk).then(t=>start(t,true,'',m)).catch(()=>{$('err').textContent='That shared link looks broken.'})}
+ else if(UN&&location.protocol==='https:'&&!/claude/.test(location.hostname))setTimeout(findGames,0);else renderIns()}
 
 /* ---------- install (PWA) ---------- */
 let deferred=null;

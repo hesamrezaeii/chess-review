@@ -11,12 +11,15 @@
 <link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ferzly">
+<link rel="stylesheet" href="pieces.css?v=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:dark;--bg:#0b1210;--pan:#121d19;--pan2:#18271f;--ink:#eef3ee;--mut:#97a89f;--line:#253a31;--lt:#dfe6d6;--dk:#4f7a63;--acc:#ff5a5f;--go:#3ccf7e;--blue:#4d8df0;--bl:#ff5a5f;--mi:#ff9f3a;--in:#f5c518}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+:root[data-board=brown]{--lt:#f0d9b5;--dk:#b58863}:root[data-board=blue]{--lt:#dee3e6;--dk:#8ca2ad}:root[data-board=grey]{--lt:#e4e4e4;--dk:#9a9a9a}:root[data-board=night]{--lt:#8fa098;--dk:#3e5148}
+.dp,.pc{background-size:88%;background-repeat:no-repeat;background-position:center}.ps-cb .pc .g,.ps-cb .dp .g{display:none}.ps-txt .pc,.ps-txt .dp{background-image:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3,.logo{line-height:1.05;margin:0;font-family:Sora,Figtree,sans-serif}
 button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
@@ -30,7 +33,7 @@ button:disabled{opacity:.5;cursor:default}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.fc{opacity:1;transform:none}.vis .ic{transform:none}.hb span{width:var(--w)}.tb i{height:var(--h)}.mb line{stroke-dashoffset:0}}
 </style>
 </head>
-<body>
+<body class="ps-cb">
 
 <style>
 header{position:sticky;top:0;z-index:20;background:rgba(11,18,16,.85);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
@@ -39,7 +42,30 @@ header .wrap{display:flex;align-items:center;justify-content:space-between;gap:1
 .logo{font-size:26px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:flex-start;gap:3px;color:var(--ink);text-decoration:none}
 .logo span{background:var(--acc);color:#fff;font-size:13px;font-family:"Segoe UI Symbol","DejaVu Sans",sans-serif;line-height:1.2;border-radius:6px;padding:2px 5px;margin-top:-2px;animation:pop .6s .2s both}
 </style>
-<header><div class="wrap"><div class="hl"><button id="backBtn" hidden aria-label="Back to games">← Back</button><a class="logo" href="#" id="logo">Ferzly<span>♛︎</span></a></div><button id="newBtn" hidden>New game</button></div></header>
+<header><div class="wrap"><div class="hl"><button id="backBtn" hidden aria-label="Back to games">← Back</button><a class="logo" href="#" id="logo">Ferzly<span>♛︎</span></a></div><div class="hr"><button id="newBtn" hidden>New game</button><button id="setBtn" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div></div></header>
+<style>
+.hr{display:flex;gap:8px;align-items:center}#setBtn{min-height:40px;width:44px;padding:0;display:flex;align-items:center;justify-content:center;border-radius:999px}
+#setDlg{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+@media(min-width:700px){#setDlg{align-items:center}}
+.dlg{background:var(--pan);border:1px solid var(--line);border-radius:22px;padding:20px;width:min(100%,460px);display:grid;gap:16px;animation:up .3s}
+.dlg h2{font-size:22px}.dlg h3{margin:0 0 8px;font-size:15px;color:var(--mut)}
+.sw{display:flex;gap:10px;flex-wrap:wrap}.sw button{width:56px;height:56px;padding:0;border-radius:12px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;border:3px solid transparent}
+.sw button.on{border-color:var(--acc)}.sw i{display:block}
+.pset{display:flex;gap:8px}.pset button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px}.pset button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.pset .ico{width:32px;height:32px;display:inline-block;background-size:contain;background-repeat:no-repeat}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600}.tg input{width:22px;height:22px;accent-color:var(--acc)}
+</style>
+<div id="setDlg" hidden role="dialog" aria-label="Settings"><div class="dlg">
+  <div style="display:flex;justify-content:space-between;align-items:center"><h2>Settings</h2><button id="setClose" class="mini">Done</button></div>
+  <div><h3>Board</h3><div class="sw">
+    <button data-board="green" aria-label="Green board"><i style="background:#dfe6d6"></i><i style="background:#4f7a63"></i></button>
+    <button data-board="brown" aria-label="Brown board"><i style="background:#f0d9b5"></i><i style="background:#b58863"></i></button>
+    <button data-board="blue" aria-label="Blue board"><i style="background:#dee3e6"></i><i style="background:#8ca2ad"></i></button>
+    <button data-board="grey" aria-label="Grey board"><i style="background:#e4e4e4"></i><i style="background:#9a9a9a"></i></button>
+    <button data-board="night" aria-label="Night board"><i style="background:#8fa098"></i><i style="background:#3e5148"></i></button></div></div>
+  <div><h3>Pieces</h3><div class="pset"><button data-pieces="cb"><span class="ico ps-cbI wn"></span>Classic</button><button data-pieces="txt"><span style="font-size:26px;font-family:'Segoe UI Symbol','DejaVu Sans',serif">&#9822;&#xFE0E;</span>Simple</button></div></div>
+  <label class="tg">Move sounds<input type="checkbox" id="sndT"></label>
+</div></div>
 
 <style>
 #hero{overflow:hidden;background:radial-gradient(ellipse at 80% 20%,#1b3a2c 0,transparent 60%),var(--bg)}
@@ -73,7 +99,7 @@ header .wrap{display:flex;align-items:center;justify-content:space-between;gap:1
     <a href="#feat" id="featLink" class="flink">See what it does ↓</a> <button id="instBtn" class="go" hidden>Install Ferzly</button><p id="iosTip" hidden>Install it: tap Share, then <b>Add to Home Screen</b>.</p>
   </div>
   <div class="demo" aria-hidden="true"><div class="g"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="dp dk2">♚︎</div><div class="dp dn">♞︎</div><div class="dp dq">♛︎</div>
+    <div class="dp dk2 bk"><span class="g">♚︎</span></div><div class="dp dn bn"><span class="g">♞︎</span></div><div class="dp dq wq"><span class="g">♛︎</span></div>
     <svg class="da" viewBox="0 0 5 5"><defs><marker id="dm" markerWidth="3" markerHeight="3" refX="1.2" refY="1.5" orient="auto"><path d="M0,0 L3,1.5 L0,3z" fill="#3ccf7e"/></marker></defs><line x1=".5" y1="4.5" x2="3.5" y2="1.5" stroke="#3ccf7e" stroke-width=".16" stroke-linecap="round" marker-end="url(#dm)"/></svg>
     <div class="db">??</div><div class="dl">★ Best: Qxf7+</div>
   </div>
@@ -124,11 +150,13 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 </style>
 <section id="inp"><div class="wrap">
   <div class="find">
+  <div class="seg plat" id="plat"><button data-p="cc">chess.com</button><button data-p="li">lichess</button></div>
   <div class="row">
-    <div><label for="user">chess.com username</label><input id="user" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Any chess.com username"><label class="meck"><input type="checkbox" id="isMe"> This is my account</label></div>
+    <div><label for="user" id="userL">chess.com username</label><input id="user" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Any chess.com username"><label class="meck"><input type="checkbox" id="isMe"> This is my account</label></div>
     <div><label for="depth">Engine strength</label><select id="depth"><option value="q">Quick (~0.3 s a move)</option><option value="s" selected>Standard (~1 s a move)</option><option value="d">Deep (~2.5 s a move)</option></select></div>
   </div>
-  <div><span class="how">Or look at a top player:</span><div class="chips" id="stars"></div></div>
+  <div id="starsWrap"><span class="how">Or look at a top player:</span><div class="chips" id="stars"></div></div>
+  <p class="how" style="margin:0">Have a game link? Paste it into the username box or the PGN box.</p>
   <div class="row"><button class="go" id="findBtn">Find games</button></div>
   </div>
   <div id="dash" hidden></div>
@@ -211,7 +239,10 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 .l .co{color:var(--dk)}.d .co{color:var(--lt)}
 .bad{position:absolute;z-index:4;width:22px;height:22px;margin:-6px 0 0 -16px;border-radius:50%;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;animation:pop .35s both}
 #arw{position:absolute;inset:0;pointer-events:none;z-index:3}
-.nav{display:flex;gap:8px;margin-top:10px}.nav button{flex:1}#fl{flex:0 0 56px;font-size:20px}#fl.spin{animation:spin .35s}@keyframes spin{from{transform:rotate(0)}to{transform:rotate(180deg)}}
+.nav{display:flex;gap:8px;margin-top:10px}.nav button{flex:1}#fl,#shBtn{flex:0 0 56px;font-size:20px;display:flex;align-items:center;justify-content:center}
+.bwrap{position:relative}#shMenu{position:absolute;right:0;margin-top:8px;z-index:20;background:var(--pan2);border:1px solid var(--line);border-radius:14px;padding:8px;display:grid;gap:6px;width:min(100%,280px);box-shadow:0 20px 50px -20px #000}#shMenu button{text-align:left}#shMsg{margin:0;padding:0 4px}#shMsg:empty{display:none}#shMsg input{width:100%;font-size:13px}
+#promo{position:absolute;inset:0;z-index:8;background:rgba(0,0,0,.35)}#promo button{pointer-events:auto;z-index:9;position:absolute;width:12.5%;height:12.5%;min-height:0;padding:0;border-radius:50%;background-color:#eef3ee;border:2px solid var(--acc);font-size:10cqw;line-height:1;background-size:80%;background-repeat:no-repeat;background-position:center}
+.plat{margin-bottom:2px}#fl.spin{animation:spin .35s}@keyframes spin{from{transform:rotate(0)}to{transform:rotate(180deg)}}
 .line{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px}.line button{min-height:38px;padding:0 10px}.line button.on{background:var(--acc);color:#fff;border-color:var(--acc);animation:pop .25s}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .pzm .gonly{display:none!important}
@@ -219,9 +250,10 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 <section id="rev" hidden><div class="wrap">
 <div class="bwrap">
   <div class="pl" id="plTop"></div>
-  <div class="bw"><div id="evb"><div id="evw"></div><span id="evt"></span></div><div id="bd"><div id="sqs"></div><div id="ov"></div><div id="pcl"></div><svg id="arw" viewBox="0 0 8 8"></svg></div></div>
+  <div class="bw"><div id="evb"><div id="evw"></div><span id="evt"></span></div><div id="bd"><div id="sqs"></div><div id="ov"></div><div id="pcl"></div><svg id="arw" viewBox="0 0 8 8"></svg><div id="promo" hidden></div></div></div>
   <div class="pl" id="plBot"></div>
-  <div class="nav"><button id="b0" class="gonly" aria-label="Start">⏮</button><button id="bp" class="gonly" aria-label="Previous move">◀</button><button id="bn" class="gonly" aria-label="Next move">▶</button><button id="be" class="gonly" aria-label="End">⏭</button><button id="fl" aria-label="Flip board" title="Flip board (F)">⇅</button></div>
+  <div class="nav"><button id="b0" class="gonly" aria-label="Start">⏮</button><button id="bp" class="gonly" aria-label="Previous move">◀</button><button id="bn" class="gonly" aria-label="Next move">▶</button><button id="be" class="gonly" aria-label="End">⏭</button><button id="fl" aria-label="Flip board" title="Flip board (F)">⇅</button><button id="shBtn" class="gonly" aria-label="Share" title="Share"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v14"/></svg></button></div>
+  <div id="shMenu" hidden><button data-s="link">Share link to this move</button><button data-s="img">Share image of the board</button><p id="shMsg" class="how" role="status"></p></div>
 </div>
 
 <style>
@@ -274,7 +306,7 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 #ml{display:grid;grid-template-columns:2.6em minmax(0,1fr) minmax(0,1fr);gap:2px 6px;max-height:340px;overflow:auto;font-size:15px}
 #ml .n{color:var(--mut);padding:6px 0}
 #ml button{min-height:34px;text-align:left;padding:0 8px;border:0;background:transparent;font-weight:600;border-radius:6px}
-#ml button.bk{color:#c9a27a}
+#ml button.bkm{color:#c9a27a}
 #ml button.on{background:var(--acc);color:#fff}
 h3{margin:0 0 10px;font-size:17px}
 #coach{white-space:pre-wrap}
@@ -331,6 +363,6 @@ h3{margin:0 0 10px;font-size:17px}
 
 <footer style="border-top:1px solid var(--line);padding:20px 16px;text-align:center;color:var(--mut);font-size:13px">Ferzly is named after the <i>ferz</i>, the Persian ancestor of the chess queen and the king’s advisor. · Engine: Stockfish 19 (GPL v3) via stockfish.js · Openings: lichess chess-openings (CC0) · Not affiliated with chess.com</footer>
 <script src="chess.js?v=3"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=18"></script>
 </body>
 </html>
