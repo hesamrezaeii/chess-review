@@ -618,7 +618,7 @@ async function renderGames(){
   $('fcount').textContent=a?`${a} filter${a>1?'s':''} on`:'No filters';$('fClear').hidden=!a;
   $('showMore').hidden=list.length<=SHOW;$('showMore').textContent=`Show more (${list.length-SHOW} left)`;
   $('moreBtn').hidden=$('allBtn').hidden=!ARCH.length;
-  document.querySelectorAll('.seg').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===F[sg.dataset.f])));
+  document.querySelectorAll('.seg[data-f]').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===F[sg.dataset.f])));
 }
 async function renderDash(){
   const d=$('dash');if(!GAMES.length){d.hidden=true;return}
@@ -1018,7 +1018,7 @@ $('oppQ').addEventListener('keydown',e=>{
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();SGi=(SGi+(e.key==='ArrowDown'?1:-1)+SG.length)%SG.length;[...$('sugg').children].forEach((li,j)=>li.classList.toggle('on',j===SGi))}
   else if(e.key==='Enter'){e.preventDefault();pickSug(SG[Math.max(0,SGi)][0])}else if(e.key==='Escape')hideSug()});
 $('sugg').addEventListener('mousedown',e=>{const li=e.target.closest('li[data-u]');if(li){e.preventDefault();pickSug(li.dataset.u)}});
-document.querySelectorAll('.seg').forEach(sg=>sg.onclick=e=>{const b=e.target.closest('button');if(!b)return;F[sg.dataset.f]=b.dataset.v;SHOW=40;renderGames()});
+document.querySelectorAll('.seg[data-f]').forEach(sg=>sg.onclick=e=>{const b=e.target.closest('button');if(!b)return;F[sg.dataset.f]=b.dataset.v;SHOW=40;renderGames()});
 [['fOpen','open'],['fEnd','end'],['fRated','rated'],['fElo','elo'],['fAn','an'],['fSort','sort']].forEach(([id,k])=>$(id).onchange=()=>{F[k]=$(id).value;SHOW=40;renderGames()});
 $('fClear').onclick=()=>{Object.assign(F,{q:'',exact:'',tc:'',res:'',col:'',open:'',end:'',rated:'',elo:'',an:'',sort:'new'});$('oppQ').value='';['fOpen','fEnd','fRated','fElo','fAn'].forEach(id=>$(id).value='');$('fSort').value='new';SHOW=40;renderGames()};
 $('showMore').onclick=()=>{SHOW+=40;renderGames()};

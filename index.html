@@ -11,7 +11,7 @@
 <link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ferzly">
-<link rel="stylesheet" href="pieces.css?v=1">
+<link rel="stylesheet" href="pieces.css?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
 <style>
@@ -38,7 +38,8 @@ button:disabled{opacity:.5;cursor:default}
 <style>
 header{position:sticky;top:0;z-index:20;background:rgba(11,18,16,.85);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
-.hl{display:flex;align-items:center;gap:12px}#backBtn{min-height:40px;padding:0 14px;border-radius:999px;font-weight:700;animation:pop .3s}
+.hl{display:flex;align-items:center;gap:12px}
+header button{white-space:nowrap}@media(max-width:520px){#newBtn{display:none}.logo{font-size:22px}}#backBtn{min-height:40px;padding:0 14px;border-radius:999px;font-weight:700;animation:pop .3s}
 .logo{font-size:26px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:flex-start;gap:3px;color:var(--ink);text-decoration:none}
 .logo span{background:var(--acc);color:#fff;font-size:13px;font-family:"Segoe UI Symbol","DejaVu Sans",sans-serif;line-height:1.2;border-radius:6px;padding:2px 5px;margin-top:-2px;animation:pop .6s .2s both}
 </style>
@@ -52,7 +53,7 @@ header .wrap{display:flex;align-items:center;justify-content:space-between;gap:1
 #acctBody form{display:grid;gap:10px}#acctBody label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}#acctBody small{font-weight:400}#acctBody textarea{min-height:0}#acctMsg{margin:0}
 .dlg{background:var(--pan);border:1px solid var(--line);border-radius:22px;padding:20px;width:min(100%,460px);display:grid;gap:16px;animation:up .3s}
 .dlg h2{font-size:22px}.dlg h3{margin:0 0 8px;font-size:15px;color:var(--mut)}
-.sw{display:flex;gap:10px;flex-wrap:wrap}.sw button{width:56px;height:56px;padding:0;border-radius:12px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;border:3px solid transparent}
+.sw{display:flex;gap:8px;flex-wrap:wrap}.sw button{width:50px;height:50px;padding:0;border-radius:12px;overflow:hidden;display:grid;grid-template-columns:1fr 1fr;border:3px solid transparent}
 .sw button.on{border-color:var(--acc)}.sw i{display:block}
 .pset{display:flex;gap:8px}.pset button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px}.pset button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .pset .ico{width:32px;height:32px;display:inline-block;background-size:contain;background-repeat:no-repeat}
@@ -110,11 +111,11 @@ header .wrap{display:flex;align-items:center;justify-content:space-between;gap:1
 </div></section>
 
 <style>
-#inp .wrap{padding-block:8px 48px;display:grid;gap:14px;max-width:760px}
+#inp .wrap{padding-block:8px 48px;display:grid;gap:14px}#inp .wrap>*,#ins .wrap>*,#comm .wrap>*{width:100%;max-width:880px}
 .find{background:var(--pan);border:1px solid var(--line);border-radius:20px;padding:20px;display:grid;gap:14px;box-shadow:0 20px 60px -30px #000;animation:up .6s .25s both}
 label{font-weight:600;font-size:15px}
 textarea{width:100%;min-height:180px;border-radius:12px;border:1px solid var(--line);background:var(--pan2);padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:14px}
-.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:start}
 .row>div{display:grid;gap:4px;flex:1 1 180px}
 input,select{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--pan2);padding:0 12px;width:100%}
 .how{font-size:15px;color:var(--mut);margin:0}
@@ -132,7 +133,7 @@ input,select{min-height:48px;border-radius:12px;border:1px solid var(--line);bac
 #moreF summary{min-height:40px;font-size:15px;color:var(--mut)}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin-top:8px}.fgrid label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
 .ghead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px}.ghead h2{font-size:22px}
-#dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+#dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
 .dc{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:6px;align-content:start;animation:up .45s both}
 .dc small{color:var(--mut);font-size:13px;font-weight:600}.dc b{font:800 19px Sora,sans-serif;line-height:1.2}.dc p{margin:0;color:var(--mut);font-size:14px}.dc button{margin-top:6px;justify-self:start}
 @media(max-width:600px){#dash{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:80%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;margin-inline:-16px;padding-inline:16px;scroll-padding-inline:16px}.dc{scroll-snap-align:start}}
@@ -195,7 +196,7 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 </div></section>
 
 <style>
-#ins .wrap{max-width:760px;padding-bottom:56px;display:grid;gap:14px}
+#ins .wrap{padding-bottom:56px;display:grid;gap:14px}
 #ins h2{font-size:clamp(26px,4vw,34px)}
 #ins h3{margin:10px 0 2px;font-size:18px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
@@ -324,7 +325,7 @@ h3{margin:0 0 10px;font-size:17px}
 </div></section>
 
 <style>
-#comm .wrap{max-width:760px;padding-bottom:48px;display:grid;gap:12px}
+#comm .wrap{padding-bottom:48px;display:grid;gap:12px}
 #comm h2{font-size:clamp(26px,4vw,34px)}#comm h3{margin:8px 0 0;font-size:18px}
 .plist{display:grid;gap:8px}.prow,.me-card{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;gap:10px;align-items:center;background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:10px 12px}
 .me-card{grid-template-columns:52px minmax(0,1fr) auto;background:var(--pan2)}
@@ -379,6 +380,6 @@ h3{margin:0 0 10px;font-size:17px}
 <footer style="border-top:1px solid var(--line);padding:20px 16px;text-align:center;color:var(--mut);font-size:13px">Ferzly is named after the <i>ferz</i>, the Persian ancestor of the chess queen and the king’s advisor. · Engine: Stockfish 19 (GPL v3) via stockfish.js · Openings: lichess chess-openings (CC0) · Not affiliated with chess.com</footer>
 <script src="chess.js?v=3"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 </body>
 </html>
