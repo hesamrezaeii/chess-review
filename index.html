@@ -35,10 +35,11 @@ button:disabled{opacity:.5;cursor:default}
 <style>
 header{position:sticky;top:0;z-index:20;background:rgba(11,18,16,.85);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
+.hl{display:flex;align-items:center;gap:12px}#backBtn{min-height:40px;padding:0 14px;border-radius:999px;font-weight:700;animation:pop .3s}
 .logo{font-size:26px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:flex-start;gap:3px;color:var(--ink);text-decoration:none}
 .logo span{background:var(--acc);color:#fff;font-size:12px;border-radius:6px;padding:2px 5px;margin-top:-2px;animation:pop .6s .2s both}
 </style>
-<header><div class="wrap"><a class="logo" href="#" id="logo">Blundr<span>??</span></a><button id="newBtn" hidden>New game</button></div></header>
+<header><div class="wrap"><div class="hl"><button id="backBtn" hidden aria-label="Back to games">← Back</button><a class="logo" href="#" id="logo">Blundr<span>??</span></a></div><button id="newBtn" hidden>New game</button></div></header>
 
 <style>
 #hero{overflow:hidden;background:radial-gradient(ellipse at 80% 20%,#1b3a2c 0,transparent 60%),var(--bg)}
@@ -247,6 +248,6 @@ h3{margin:0 0 10px;font-size:17px}
 
 <footer style="border-top:1px solid var(--line);padding:20px 16px;text-align:center;color:var(--mut);font-size:13px">Blundr · Engine: Stockfish 19 (GPL v3) via stockfish.js · Openings: lichess chess-openings (CC0) · Not affiliated with chess.com</footer>
 <script src="chess.js?v=3"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

@@ -380,7 +380,7 @@ $('mv').onclick=e=>{
   if(b.dataset.k&&V){V.k=+b.dataset.k;drawBoard();moveCard();return}
   if(b.dataset.v!=null&&G){const bm=G.bm[+b.dataset.v];if(bm&&bm.fens.length){V={base:G.fens[+b.dataset.v],sans:bm.line,fens:bm.fens,ucis:bm.ucis,k:1,label:b.dataset.l};SEL=null;drawBoard();moveCard()}}
 };
-function endPractice(msg){PZ=null;R=null;showScreen('home');$('insMsg').textContent=msg;renderIns()}
+function endPractice(msg){goHome();$('insMsg').textContent=msg}
 
 function players(){
   const h=G.h,wn=`<span>♔ ${esc(h.White||'White')} <small>${esc(h.WhiteElo||'')}</small></span>`,bn=`<span>♚ ${esc(h.Black||'Black')} <small>${esc(h.BlackElo||'')}</small></span>`;
@@ -437,10 +437,23 @@ function step(d){if(R)return;if(V){V.k=Math.max(0,Math.min(V.fens.length,V.k+d))
 function go(i){if(!G)return;V=null;R=null;SEL=null;cur=Math.max(0,Math.min(G.mv.length,i));show()}
 
 /* ---------- screens ---------- */
+let homeY=0;
 function showScreen(s){
-  const rev=s==='rev';$('hero').hidden=rev;$('inp').hidden=rev;$('ins').hidden=rev||!$('ins').dataset.on;$('rev').hidden=!rev;$('newBtn').hidden=!rev;
-  $('rev').classList.toggle('pzm',!!PZ);scrollTo(0,0);
+  const rev=s==='rev',was=!$('rev').hidden;
+  if(rev&&!was)homeY=scrollY;
+  $('hero').hidden=rev;$('inp').hidden=rev;$('ins').hidden=rev||!$('ins').dataset.on;$('rev').hidden=!rev;$('newBtn').hidden=!rev||!!PZ;$('backBtn').hidden=!rev;
+  $('rev').classList.toggle('pzm',!!PZ);
+  if(rev){scrollTo(0,0);if(location.hash!=='#review')try{history.pushState(null,'','#review')}catch(e){}}
+  else{const y=homeY;requestAnimationFrame(()=>scrollTo(0,y));setTimeout(()=>scrollTo(0,y),80)}
 }
+function goHome(fromPop){
+  if($('rev').hidden)return;
+  TOK.dead=true;stopEngine();G=null;V=null;R=null;PZ=null;showScreen('home');renderIns();
+  if(!fromPop&&location.hash==='#review')try{history.back()}catch(e){}
+}
+try{history.scrollRestoration='manual'}catch(e){}
+addEventListener('popstate',()=>{if(location.hash!=='#review')goHome(true)});
+if(location.hash==='#review')try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
 async function start(txt,demo,user){
   $('err').textContent='';
   if(/chess\.com\/(game|live)/.test(txt)&&!/\d\.\s*[a-hNBRQKO]/.test(txt)){$('err').textContent="That's a link, not a PGN. In the chess.com app tap Share → PGN → Copy, and paste that.";return}
@@ -599,8 +612,9 @@ $('gfilter').onchange=renderGames;
 $('games').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=GAMES[+b.dataset.g];$('pgn').value=g.pgn;start(g.pgn)};
 $('goBtn').onclick=()=>start($('pgn').value,false,$('user').value.trim());
 $('sampleBtn').onclick=()=>start(SAMPLE,true,'Morphy');
-$('newBtn').onclick=()=>{TOK.dead=true;stopEngine();G=null;V=null;R=null;PZ=null;showScreen('home');renderIns()};
-$('logo').onclick=e=>{e.preventDefault();if(!$('rev').hidden)$('newBtn').click()};
+$('newBtn').onclick=()=>{goHome();homeY=0;requestAnimationFrame(()=>scrollTo(0,0))};
+$('backBtn').onclick=()=>goHome();
+$('logo').onclick=e=>{e.preventDefault();goHome()};
 $('stopBtn').onclick=()=>{TOK.dead=true;stopEngine();$('ptxt').textContent='Stopped. Results so far are shown.';$('stopBtn').disabled=true;if(G){G.done=true;show()}};
 $('b0').onclick=()=>{if(R)return;if(V){V.k=0;drawBoard();moveCard()}else go(0)};$('bp').onclick=()=>step(-1);$('bn').onclick=()=>step(1);
 $('be').onclick=()=>{if(R)return;if(V){V.k=V.fens.length;drawBoard();moveCard()}else go(G?G.mv.length:0)};
