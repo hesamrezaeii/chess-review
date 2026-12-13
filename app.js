@@ -91,6 +91,7 @@ const DB={p:null,
 let OPEN=null;
 const openP=fetch('openings.json').then(r=>r.json()).then(j=>OPEN=j).catch(()=>OPEN={});
 const slugName=u=>{const s=decodeURIComponent(String(u||'').split('/openings/')[1]||'');return s.split(/-\d/)[0].replace(/-/g,' ').replace(/\s+/g,' ').trim()};
+const famOf=g=>g._fam!==undefined?g._fam:(g._fam=family(gOpen(g)));
 function family(n){if(!n)return'';const w=n.replace(/:.*/,'').split(' ');const i=w.findIndex(x=>/^(Defense|Defence|Opening|Game|Gambit|Attack|System|Countergambit)$/.test(x));return(i>=0?w.slice(0,i+1):w.slice(0,3)).join(' ')}
 function bookify(gm){
   let name=null,inB=true;
@@ -583,7 +584,7 @@ let ARCH=[],GAMES=[];
 const DRAW=['agreed','repetition','stalemate','insufficient','50move','timevsinsufficient'];
 const isW=g=>g.white.username.toLowerCase()===UN;
 function gres(g){const me=isW(g)?g.white:g.black;return me.result==='win'?'won':DRAW.includes(me.result)?'draw':'lost'}
-const gOpen=g=>g._open||slugName(g.eco||(/\[ECOUrl "([^"]+)"/.exec(g.pgn)||[])[1]);
+const gOpen=g=>g._open!==undefined?g._open:(g._open=slugName(g.eco||(/\[ECOUrl "([^"]+)"/.exec(g.pgn)||[])[1]));
 let ALLV=false;
 const F={q:'',exact:'',tc:'',res:'',col:'',open:'',end:'',rated:'',elo:'',an:'',sort:'new'};let SHOW=40;
 const oppOf=g=>isW(g)?g.black:g.white,meIn=g=>isW(g)?g.white:g.black;
@@ -594,14 +595,14 @@ function filtered(keys){
   const f=F;return GAMES.map((g,i)=>[g,i]).filter(([g])=>{const o=oppOf(g),me=meIn(g),on=o.username.toLowerCase();
     if(f.exact?o.username!==f.exact:f.q&&!on.includes(f.q))return false;
     if(f.tc&&g.time_class!==f.tc)return false;if(f.res&&gres(g)!==f.res)return false;if(f.col&&(f.col==='w')!==isW(g))return false;
-    if(f.open&&family(gOpen(g))!==f.open)return false;if(f.end&&endOf(g)!==f.end)return false;if(f.rated&&String(!!g.rated)!==f.rated)return false;
+    if(f.open&&famOf(g)!==f.open)return false;if(f.end&&endOf(g)!==f.end)return false;if(f.rated&&String(!!g.rated)!==f.rated)return false;
     if(f.elo==='hi'&&!(o.rating>me.rating+50))return false;if(f.elo==='lo'&&!(o.rating<me.rating-50))return false;if(f.elo==='eq'&&Math.abs(o.rating-me.rating)>50)return false;
     if(f.an&&(f.an==='y')!==keys.has(g._k||(g._k=keyOf(g))))return false;
     return true}).sort(([a],[b])=>f.sort==='old'?a.end_time-b.end_time:f.sort==='opp'?oppOf(b).rating-oppOf(a).rating:f.sort==='upset'?upset(b)-upset(a):b.end_time-a.end_time);
 }
 const active=()=>['q','tc','res','col','open','end','rated','elo','an'].filter(k=>F[k]).length+(F.sort!=='new'?1:0);
 function fillOpenings(){
-  const m=new Map();for(const g of GAMES){const f=family(gOpen(g));if(f)m.set(f,(m.get(f)||0)+1)}
+  const m=new Map();for(const g of GAMES){const f=famOf(g);if(f)m.set(f,(m.get(f)||0)+1)}
   const sel=$('fOpen'),v=F.open;sel.innerHTML='<option value="">Any opening</option>'+[...m].sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<option value="${esc(k)}">${esc(k)} (${n})</option>`).join('');sel.value=m.has(v)?v:'';F.open=sel.value;
 }
 async function renderGames(){
@@ -663,7 +664,7 @@ async function loadAll(auto){
     if(auto&&GAMES.length>=CAP)break;
     const msg=PLAT==='cc'?`Loading full history… ${GAMES.length} games so far, ${ARCH.length} month${ARCH.length>1?'s':''} to go`:`Loading full history… ${GAMES.length} games so far`;bgMsg(msg);if(ALLV)$('gstat').textContent=msg;
     try{const gs=await fetchNext();if(UN!==tok.un)return;GAMES.push(...gs)}catch(e){break}
-    if(++n%4===0){GAMES.sort((a,c)=>c.end_time-a.end_time);fillOpenings();renderGames()}
+    n++;await new Promise(r=>setTimeout(r,60));
   }
   if(UN!==tok.un)return;
   GAMES.sort((a,c)=>c.end_time-a.end_time);LA=null;b.textContent='Load entire history';
@@ -698,7 +699,7 @@ async function renderIns(){
   $('insWho').textContent=ls.get('cr_user')||UN;
   let h='';const u=whoU();$('batchBtn').textContent=BT?'Stop':`Analyze ${u.p} last 20 games`;
   if(GAMES.length){
-    const rs=GAMES.map(g=>({r:gres(g),w:isW(g),op:family(gOpen(g))})),n=rs.length,pct=(a,f)=>a.length?Math.round(a.filter(f).length/a.length*100):0;
+    const rs=GAMES.map(g=>({r:gres(g),w:isW(g),op:famOf(g)})),n=rs.length,pct=(a,f)=>a.length?Math.round(a.filter(f).length/a.length*100):0;
     const sc=a=>a.length?Math.round(a.reduce((s,x)=>s+(x.r==='won'?1:x.r==='draw'?.5:0),0)/a.length*100):0;
     const wh=rs.filter(x=>x.w),bl=rs.filter(x=>!x.w);
     h+=`<div class="tiles"><div class="tile"><b>${n}</b><span>games loaded</span></div><div class="tile"><b>${pct(rs,x=>x.r==='won')}%</b><span>won</span></div><div class="tile"><b>${sc(wh)}%</b><span>score as White</span></div><div class="tile"><b>${sc(bl)}%</b><span>score as Black</span></div></div>`;
