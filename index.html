@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Blundr — find the move that lost the game</title>
-<meta name="claude:search" content="Blundr is a chess game review app: type a chess.com username to list your games, or paste a PGN, and a Stockfish engine running in the browser rates every move from Brilliant to Blunder. It has a dark arena look with an animated board, evaluation bar and graph, best-move arrows, step-through engine lines and accuracy scores, much like chess.com Game Review or lichess analysis.">
+<title>Ferzly — find the move that lost the game</title>
+<meta name="claude:search" content="Ferzly is a chess game review app: type a chess.com username to list your games, or paste a PGN, and a Stockfish engine running in the browser rates every move from Brilliant to Blunder. It has a dark arena look with an animated board, evaluation bar and graph, best-move arrows, step-through engine lines and accuracy scores, much like chess.com Game Review or lichess analysis.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b1210">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Blundr">
+<meta name="apple-mobile-web-app-title" content="Ferzly">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
 <style>
@@ -37,9 +37,9 @@ header{position:sticky;top:0;z-index:20;background:rgba(11,18,16,.85);backdrop-f
 header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
 .hl{display:flex;align-items:center;gap:12px}#backBtn{min-height:40px;padding:0 14px;border-radius:999px;font-weight:700;animation:pop .3s}
 .logo{font-size:26px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:flex-start;gap:3px;color:var(--ink);text-decoration:none}
-.logo span{background:var(--acc);color:#fff;font-size:12px;border-radius:6px;padding:2px 5px;margin-top:-2px;animation:pop .6s .2s both}
+.logo span{background:var(--acc);color:#fff;font-size:13px;font-family:"Segoe UI Symbol","DejaVu Sans",sans-serif;line-height:1.2;border-radius:6px;padding:2px 5px;margin-top:-2px;animation:pop .6s .2s both}
 </style>
-<header><div class="wrap"><div class="hl"><button id="backBtn" hidden aria-label="Back to games">← Back</button><a class="logo" href="#" id="logo">Blundr<span>??</span></a></div><button id="newBtn" hidden>New game</button></div></header>
+<header><div class="wrap"><div class="hl"><button id="backBtn" hidden aria-label="Back to games">← Back</button><a class="logo" href="#" id="logo">Ferzly<span>♛︎</span></a></div><button id="newBtn" hidden>New game</button></div></header>
 
 <style>
 #hero{overflow:hidden;background:radial-gradient(ellipse at 80% 20%,#1b3a2c 0,transparent 60%),var(--bg)}
@@ -68,9 +68,9 @@ header .wrap{display:flex;align-items:center;justify-content:space-between;gap:1
 <section id="hero"><div class="wrap">
   <div>
     <h1>Find the move that <em>lost</em> the game.</h1>
-    <p>Type a chess.com username. Blundr rates every move from Brilliant to Blunder, explains why, finds your patterns across games, and turns your mistakes into puzzles.</p>
+    <p>Type a chess.com username. Ferzly rates every move from Brilliant to Blunder, explains why, finds your patterns across games, and turns your mistakes into puzzles.</p>
     <div class="stats"><div><b>9</b><span>move ratings</span></div><div><b>Stockfish 19</b><span>on your device</span></div><div><b>Free</b><span>no limits</span></div></div>
-    <a href="#feat" id="featLink" class="flink">See what it does ↓</a> <button id="instBtn" class="go" hidden>Install Blundr</button><p id="iosTip" hidden>Install it: tap Share, then <b>Add to Home Screen</b>.</p>
+    <a href="#feat" id="featLink" class="flink">See what it does ↓</a> <button id="instBtn" class="go" hidden>Install Ferzly</button><p id="iosTip" hidden>Install it: tap Share, then <b>Add to Home Screen</b>.</p>
   </div>
   <div class="demo" aria-hidden="true"><div class="g"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="dp dk2">♚︎</div><div class="dp dn">♞︎</div><div class="dp dq">♛︎</div>
@@ -313,7 +313,7 @@ h3{margin:0 0 10px;font-size:17px}
 .st b{display:block;font-size:17px}.st span{color:var(--mut);font-size:15px}
 </style>
 <section id="feat"><div class="wrap">
-  <div><h2>What Blundr <em>does</em></h2><p class="lead">A full game review, plain-language explanations, and practice built from your own mistakes. Free, no daily limit, and the engine runs on your device.</p></div>
+  <div><h2>What Ferzly <em>does</em></h2><p class="lead">A full game review, plain-language explanations, and practice built from your own mistakes. Free, no daily limit, and the engine runs on your device.</p></div>
   <div class="steps"><div class="st"><div><b>Type a username</b><span>Yours, or any player on chess.com.</span></div></div><div class="st"><div><b>Pick a game</b><span>Every move gets rated in about a minute.</span></div></div><div class="st"><div><b>Learn and practise</b><span>See why moves fail, then fix them as puzzles.</span></div></div></div>
   <div class="fg">
     <div class="fc"><div class="vis"><span class="ic" style="background:#1baaa6">!!</span><span class="ic" style="background:#5c8bb0;animation-delay:.1s">!</span><span class="ic" style="background:#81b64c;animation-delay:.2s">★</span><span class="ic" style="background:#e0a800;animation-delay:.3s">?!</span><span class="ic" style="background:#ca3431;animation-delay:.4s">??</span></div><h3>Every move rated</h3><p>Brilliant to Blunder, plus Book moves, accuracy and an estimated game rating for both players.</p></div>
@@ -323,12 +323,12 @@ h3{margin:0 0 10px;font-size:17px}
     <div class="fc"><div class="vis"><div class="hb"><div>Opening<span style="--w:30%"></span></div><div>Middlegame<span style="--w:85%"></span></div><div>Endgame<span style="--w:55%"></span></div></div></div><h3>Patterns across games</h3><p>Where you go wrong, which openings cost you points, your accuracy trend and your biggest leak.</p></div>
     <div class="fc"><div class="vis"><div class="tb"><i style="--h:30%"></i><i style="--h:55%"></i><i style="--h:20%"></i><i style="--h:90%;background:#ca3431"></i><i style="--h:40%"></i><i style="--h:12%;background:#ff9f3a"></i><i style="--h:8%;background:#ff9f3a"></i><i style="--h:6%;background:#ca3431"></i></div></div><h3>Clock analysis</h3><p>Time spent on every move, and which blunders happened in time trouble.</p></div>
     <div class="fc"><div class="vis"><div class="sb"><div>Search: shar</div><div><mark>shar</mark>k19130 · 12 games</div></div></div><h3>Smart game search</h3><p>Find any opponent from a few letters, and filter by time control, result, colour, opening and more.</p></div>
-    <div class="fc"><div class="vis" style="flex-direction:column"><b style="font:800 26px Sora,sans-serif">Blundr<span style="background:var(--acc);color:#fff;font-size:11px;border-radius:5px;padding:1px 4px;vertical-align:12px">??</span></b><span class="how">Install · Works offline · Private</span></div><h3>Yours, on your phone</h3><p>Install it like an app. Your games and analysis stay on your device.</p></div>
+    <div class="fc"><div class="vis" style="flex-direction:column"><b style="font:800 26px Sora,sans-serif">Ferzly<span style="background:var(--acc);color:#fff;font-size:11px;border-radius:5px;padding:1px 4px;vertical-align:12px">♛︎</span></b><span class="how">Install · Works offline · Private</span></div><h3>Yours, on your phone</h3><p>Install it like an app. Your games and analysis stay on your device.</p></div>
   </div>
 </div></section>
 
-<footer style="border-top:1px solid var(--line);padding:20px 16px;text-align:center;color:var(--mut);font-size:13px">Blundr · Engine: Stockfish 19 (GPL v3) via stockfish.js · Openings: lichess chess-openings (CC0) · Not affiliated with chess.com</footer>
+<footer style="border-top:1px solid var(--line);padding:20px 16px;text-align:center;color:var(--mut);font-size:13px">Ferzly is named after the <i>ferz</i>, the Persian ancestor of the chess queen and the king’s advisor. · Engine: Stockfish 19 (GPL v3) via stockfish.js · Openings: lichess chess-openings (CC0) · Not affiliated with chess.com</footer>
 <script src="chess.js?v=3"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>
