@@ -27,7 +27,7 @@ button.go{background:var(--acc);border-color:var(--acc);color:#fff;box-shadow:0 
 @keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}@keyframes up{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
 button:disabled{opacity:.5;cursor:default}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.fc{opacity:1;transform:none}.vis .ic{transform:none}.hb span{width:var(--w)}.tb i{height:var(--h)}.mb line{stroke-dashoffset:0}}
 </style>
 </head>
 <body>
@@ -70,7 +70,7 @@ header .wrap{display:flex;align-items:center;justify-content:space-between;gap:1
     <h1>Find the move that <em>lost</em> the game.</h1>
     <p>Type a chess.com username. Blundr rates every move from Brilliant to Blunder, explains why, finds your patterns across games, and turns your mistakes into puzzles.</p>
     <div class="stats"><div><b>9</b><span>move ratings</span></div><div><b>Stockfish 19</b><span>on your device</span></div><div><b>Free</b><span>no limits</span></div></div>
-    <button id="instBtn" class="go" hidden>Install Blundr</button><p id="iosTip" hidden>Install it: tap Share, then <b>Add to Home Screen</b>.</p>
+    <a href="#feat" id="featLink" class="flink">See what it does ↓</a> <button id="instBtn" class="go" hidden>Install Blundr</button><p id="iosTip" hidden>Install it: tap Share, then <b>Add to Home Screen</b>.</p>
   </div>
   <div class="demo" aria-hidden="true"><div class="g"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="dp dk2">♚︎</div><div class="dp dn">♞︎</div><div class="dp dq">♛︎</div>
@@ -100,7 +100,14 @@ input,select{min-height:48px;border-radius:12px;border:1px solid var(--line);bac
 .seg button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 #moreF summary{min-height:40px;font-size:15px;color:var(--mut)}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin-top:8px}.fgrid label{display:grid;gap:4px;font-size:14px;font-weight:600;color:var(--mut)}
+.ghead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px}.ghead h2{font-size:22px}
+#dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.dc{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;gap:6px;align-content:start;animation:up .45s both}
+.dc small{color:var(--mut);font-size:13px;font-weight:600}.dc b{font:800 19px Sora,sans-serif;line-height:1.2}.dc p{margin:0;color:var(--mut);font-size:14px}.dc button{margin-top:6px;justify-self:start}
+@media(max-width:600px){#dash{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:80%;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;margin-inline:-16px;padding-inline:16px;scroll-padding-inline:16px}.dc{scroll-snap-align:start}}
+.dc.hot{border-color:#5a2a2c;background:linear-gradient(160deg,#2a1719,var(--pan) 60%)}
 .frow{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:var(--mut)}
+.flink{display:inline-block;margin-top:18px;color:var(--ink);font-weight:700;text-decoration:none;border-bottom:2px solid var(--acc);animation:up .6s .3s both}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.chip{min-height:38px;border-radius:999px;padding:0 14px;font-size:15px;font-weight:600;background:transparent}.chip:hover{border-color:var(--acc);color:var(--acc)}
 .an{font-style:normal;font-size:12px;color:var(--go);border:1px solid var(--go);border-radius:6px;padding:0 5px;margin-left:4px}
 #instBtn{margin-top:18px}#iosTip{color:var(--mut);font-size:14px;margin-top:14px}
@@ -123,6 +130,8 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
   <div><span class="how">Or look at a top player:</span><div class="chips" id="stars"></div></div>
   <div class="row"><button class="go" id="findBtn">Find games</button></div>
   </div>
+  <div id="dash" hidden></div>
+  <div class="ghead" id="gHead" hidden><h2 id="gTitle">Recent games</h2><button id="allToggle" class="mini"></button></div>
   <div id="flt" hidden>
     <div class="srch"><input id="oppQ" type="search" placeholder="Search opponent, e.g. shar…" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sugg" aria-label="Search opponent"><ul id="sugg" role="listbox" hidden></ul></div>
     <div class="seg" data-f="tc"><button data-v="">All</button><button data-v="bullet">Bullet</button><button data-v="blitz">Blitz</button><button data-v="rapid">Rapid</button><button data-v="daily">Daily</button></div>
@@ -276,8 +285,50 @@ h3{margin:0 0 10px;font-size:17px}
 </div>
 </div></section>
 
+<style>
+#feat{border-top:1px solid var(--line);background:radial-gradient(ellipse at 10% 0%,#16302a 0,transparent 55%)}
+#feat .wrap{padding-block:56px;display:grid;gap:28px}
+#feat h2{font-size:clamp(30px,5vw,46px);letter-spacing:-.02em}#feat h2 em{font-style:normal;color:var(--acc)}
+#feat .lead{color:var(--mut);font-size:18px;margin:10px 0 0;max-width:40em}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+.fc{background:var(--pan);border:1px solid var(--line);border-radius:20px;padding:18px;display:grid;gap:10px;align-content:start;opacity:0;transform:translateY(16px);transition:opacity .5s,transform .5s}
+.fc.in{opacity:1;transform:none}
+.fc h3{margin:0;font-size:19px}.fc p{margin:0;color:var(--mut);font-size:15px}
+.vis{height:110px;border-radius:14px;background:var(--pan2);display:flex;align-items:center;justify-content:center;gap:8px;overflow:hidden;position:relative;padding:12px}
+.vis .ic{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:800;font-size:14px;transform:scale(0)}
+.fc.in .vis .ic{animation:pop .45s forwards}
+.bub{background:var(--bg);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:10px 12px;font-size:14px;line-height:1.4;text-align:left}
+.bub b{color:var(--acc)}
+.mb{display:grid;grid-template-columns:repeat(4,22px);grid-template-rows:repeat(4,22px);border-radius:6px;overflow:hidden;position:relative}
+.mb i:nth-child(8n+1),.mb i:nth-child(8n+3),.mb i:nth-child(8n+6),.mb i:nth-child(8n+8){background:var(--lt)}.mb i{background:var(--dk)}
+.mb svg{position:absolute;inset:0}.mb line{stroke-dasharray:60;stroke-dashoffset:60}.fc.in .mb line{animation:draw .9s .3s forwards}@keyframes draw{to{stroke-dashoffset:0}}
+.pill{border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px}
+.hb{display:grid;gap:7px;width:100%;max-width:220px}.hb div{display:grid;grid-template-columns:86px 1fr;gap:8px;align-items:center;font-size:13px;color:var(--mut)}
+.hb span{height:9px;border-radius:5px;background:var(--acc);width:0;transition:width .9s .2s}.fc.in .hb span{width:var(--w)}
+.tb{display:flex;align-items:flex-end;gap:4px;height:70px}.tb i{width:12px;border-radius:3px 3px 0 0;background:#4f7a63;height:0;transition:height .6s}.fc.in .tb i{height:var(--h)}
+.sb{width:100%;max-width:230px;display:grid;gap:6px;font-size:14px;text-align:left}.sb div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}.sb mark{background:none;color:var(--acc);font-weight:800}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;counter-reset:s}
+.st{display:grid;grid-template-columns:44px 1fr;gap:12px;align-items:start}
+.st::before{counter-increment:s;content:counter(s);width:44px;height:44px;border-radius:50%;background:var(--acc);color:#fff;font:800 20px Sora,sans-serif;display:flex;align-items:center;justify-content:center}
+.st b{display:block;font-size:17px}.st span{color:var(--mut);font-size:15px}
+</style>
+<section id="feat"><div class="wrap">
+  <div><h2>What Blundr <em>does</em></h2><p class="lead">A full game review, plain-language explanations, and practice built from your own mistakes. Free, no daily limit, and the engine runs on your device.</p></div>
+  <div class="steps"><div class="st"><div><b>Type a username</b><span>Yours, or any player on chess.com.</span></div></div><div class="st"><div><b>Pick a game</b><span>Every move gets rated in about a minute.</span></div></div><div class="st"><div><b>Learn and practise</b><span>See why moves fail, then fix them as puzzles.</span></div></div></div>
+  <div class="fg">
+    <div class="fc"><div class="vis"><span class="ic" style="background:#1baaa6">!!</span><span class="ic" style="background:#5c8bb0;animation-delay:.1s">!</span><span class="ic" style="background:#81b64c;animation-delay:.2s">★</span><span class="ic" style="background:#e0a800;animation-delay:.3s">?!</span><span class="ic" style="background:#ca3431;animation-delay:.4s">??</span></div><h3>Every move rated</h3><p>Brilliant to Blunder, plus Book moves, accuracy and an estimated game rating for both players.</p></div>
+    <div class="fc"><div class="vis"><div class="bub"><b>Why:</b> your knight on f6 can simply be taken. After Bxf6 you're down a piece.</div></div><h3>Explains why</h3><p>Plain-language reasons: hanging pieces, forks, missed mates and missed wins.</p></div>
+    <div class="fc"><div class="vis"><div class="mb"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><svg viewBox="0 0 88 88"><line x1="11" y1="77" x2="66" y2="22" stroke="#3ccf7e" stroke-width="5" stroke-linecap="round"/></svg></div><span class="pill" style="background:var(--go);color:#06140d">★ Best: Bxf7+</span></div><h3>Best line, played out</h3><p>Step through the engine's line, or drag pieces to test your own idea with a live evaluation.</p></div>
+    <div class="fc"><div class="vis" style="flex-direction:column"><b style="font-size:15px">Find the better move</b><span class="pill" style="background:var(--go);color:#06140d">✓ Solved: Nxe5</span></div><h3>Mistakes become puzzles</h3><p>Retry any error right away, or practise every mistake from all your analyzed games.</p></div>
+    <div class="fc"><div class="vis"><div class="hb"><div>Opening<span style="--w:30%"></span></div><div>Middlegame<span style="--w:85%"></span></div><div>Endgame<span style="--w:55%"></span></div></div></div><h3>Patterns across games</h3><p>Where you go wrong, which openings cost you points, your accuracy trend and your biggest leak.</p></div>
+    <div class="fc"><div class="vis"><div class="tb"><i style="--h:30%"></i><i style="--h:55%"></i><i style="--h:20%"></i><i style="--h:90%;background:#ca3431"></i><i style="--h:40%"></i><i style="--h:12%;background:#ff9f3a"></i><i style="--h:8%;background:#ff9f3a"></i><i style="--h:6%;background:#ca3431"></i></div></div><h3>Clock analysis</h3><p>Time spent on every move, and which blunders happened in time trouble.</p></div>
+    <div class="fc"><div class="vis"><div class="sb"><div>Search: shar</div><div><mark>shar</mark>k19130 · 12 games</div></div></div><h3>Smart game search</h3><p>Find any opponent from a few letters, and filter by time control, result, colour, opening and more.</p></div>
+    <div class="fc"><div class="vis" style="flex-direction:column"><b style="font:800 26px Sora,sans-serif">Blundr<span style="background:var(--acc);color:#fff;font-size:11px;border-radius:5px;padding:1px 4px;vertical-align:12px">??</span></b><span class="how">Install · Works offline · Private</span></div><h3>Yours, on your phone</h3><p>Install it like an app. Your games and analysis stay on your device.</p></div>
+  </div>
+</div></section>
+
 <footer style="border-top:1px solid var(--line);padding:20px 16px;text-align:center;color:var(--mut);font-size:13px">Blundr · Engine: Stockfish 19 (GPL v3) via stockfish.js · Openings: lichess chess-openings (CC0) · Not affiliated with chess.com</footer>
 <script src="chess.js?v=3"></script>
-<script src="app.js?v=8"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>

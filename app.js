@@ -490,6 +490,7 @@ const DRAW=['agreed','repetition','stalemate','insufficient','50move','timevsins
 const isW=g=>g.white.username.toLowerCase()===UN;
 function gres(g){const me=isW(g)?g.white:g.black;return me.result==='win'?'won':DRAW.includes(me.result)?'draw':'lost'}
 const gOpen=g=>slugName(g.eco||(/\[ECOUrl "([^"]+)"/.exec(g.pgn)||[])[1]);
+let ALLV=false;
 const F={q:'',exact:'',tc:'',res:'',col:'',open:'',end:'',rated:'',elo:'',an:'',sort:'new'};let SHOW=40;
 const oppOf=g=>isW(g)?g.black:g.white,meIn=g=>isW(g)?g.white:g.black;
 function endOf(g){const me=meIn(g),op=oppOf(g),c=me.result==='win'?op.result:me.result;return c==='checkmated'?'mate':c==='resigned'?'resign':c==='timeout'?'time':c==='abandoned'?'abandon':DRAW.includes(c)?'draw':'other'}
@@ -512,15 +513,33 @@ function fillOpenings(){
 async function renderGames(){
   const col={won:'var(--go)',lost:'var(--acc)',draw:'var(--mut)'},lab={won:'Won',lost:'Lost',draw:'Draw'};
   const keys=new Set((await DB.all()).map(r=>r.k)),list=filtered(keys);
-  $('flt').hidden=!GAMES.length;
-  $('games').innerHTML=list.slice(0,SHOW).map(([g,i],k)=>{const w=isW(g),me=meIn(g),op=oppOf(g),r=gres(g),d=new Date(g.end_time*1000),gk=g._k||(g._k=keyOf(g));
+  const lim=ALLV?SHOW:5;$('flt').hidden=!GAMES.length||!ALLV;$('gHead').hidden=!GAMES.length;
+  $('gTitle').textContent=ALLV?'All games':'Recent games';$('allToggle').textContent=ALLV?'Show less':`See all ${GAMES.length}${ARCH.length?'+':''} games`;
+  const shown=ALLV?list:GAMES.map((g,i)=>[g,i]);
+  $('games').innerHTML=shown.slice(0,lim).map(([g,i],k)=>{const w=isW(g),me=meIn(g),op=oppOf(g),r=gres(g),d=new Date(g.end_time*1000),gk=g._k||(g._k=keyOf(g));
     return`<button class="gm" data-g="${i}" style="--c:${col[r]};animation-delay:${Math.min(k,12)*35}ms"><span>vs <b>${esc(op.username)}</b> (${esc(op.rating)}) · ${w?'White':'Black'}${keys.has(gk)?' <em class="an">analyzed</em>':''}</span><span class="res" style="color:${col[r]}">${lab[r]}</span><small>${esc(g.time_class)}${g.rated?'':' · casual'} · ${d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})} · ${ENDS[endOf(g)]}${gOpen(g)?' · '+esc(gOpen(g)):''}</small></button>`}).join('')||(GAMES.length?'<p class="how">No games match these filters.</p>':'');
   const a=active();
+  if(!ALLV){$('gstat').textContent='';$('showMore').hidden=true;$('moreBtn').hidden=$('allBtn').hidden=true;renderDash();return}
   $('gstat').textContent=GAMES.length?`${list.length} of ${GAMES.length} loaded games${a?' match':''}`+(ARCH.length?` · ${ARCH.length} older month${ARCH.length>1?'s':''} not loaded yet`:' · full history loaded'):'';
   $('fcount').textContent=a?`${a} filter${a>1?'s':''} on`:'No filters';$('fClear').hidden=!a;
   $('showMore').hidden=list.length<=SHOW;$('showMore').textContent=`Show more (${list.length-SHOW} left)`;
   $('moreBtn').hidden=$('allBtn').hidden=!ARCH.length;
   document.querySelectorAll('.seg').forEach(sg=>sg.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===F[sg.dataset.f])));
+}
+async function renderDash(){
+  const d=$('dash');if(!GAMES.length){d.hidden=true;return}
+  const recs=(await DB.all()).filter(r=>r.meta&&r.meta.user===UN),solved=solvedSet();
+  const open=recs.reduce((s,r)=>s+r.meta.pz.filter(p=>!solved.has(solvedKey(p))).length,0);
+  const keys=new Set(recs.map(r=>r.k)),recent=GAMES.slice(0,20),todo=recent.filter(g=>!keys.has(g._k||(g._k=keyOf(g)))).length;
+  const g=GAMES[0],r=gres(g),lab={won:'You won',lost:'You lost',draw:'Draw'}[r];
+  let leak='';const cats={};let errs=0;recs.forEach(x=>{errs+=x.meta.errs;Object.entries(x.meta.cats).forEach(([k,v])=>cats[k]=(cats[k]||0)+v)});
+  const top=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
+  if(top&&errs)leak=`<div class="dc hot"><small>Your biggest leak</small><b>${esc(CATS[top[0]]||top[0])}</b><p>${Math.round(top[1]/errs*100)}% of your mistakes, across ${recs.length} analyzed game${recs.length>1?'s':''}.</p></div>`;
+  else{const sc=a=>a.length?Math.round(a.reduce((s,x)=>s+(gres(x)==='won'?1:gres(x)==='draw'?.5:0),0)/a.length*100):0;const w=GAMES.filter(isW),b=GAMES.filter(x=>!isW(x));leak=`<div class="dc"><small>Your form</small><b>${sc(w)}% as White · ${sc(b)}% as Black</b><p>Score across ${GAMES.length} loaded games.</p></div>`}
+  d.innerHTML=`<div class="dc${r==='lost'?' hot':''}"><small>Last game · ${esc(g.time_class)}</small><b>${lab} vs ${esc(oppOf(g).username)}</b><p>${keys.has(g._k)?'Already analyzed.':'Not analyzed yet.'}</p><button class="go" data-a="last">Review it</button></div>`+
+    `<div class="dc"><small>Practice</small><b>${open?open+' mistake'+(open>1?'s':'')+' to fix':'No puzzles yet'}</b><p>${open?'Puzzles built from your own errors.':'Analyze games and your mistakes turn into puzzles.'}</p>${open?'<button class="go" data-a="pz">Start practising</button>':''}</div>`+
+    `<div class="dc"><small>Recent games</small><b>${todo?todo+' of your last '+recent.length+' not analyzed':'Last '+recent.length+' all analyzed'}</b><p>${todo?'Analyze them to see your patterns. Takes a few minutes.':'Your patterns are up to date.'}</p>${todo?'<button data-a="batch">Analyze them</button>':'<button data-a="ins">See my patterns</button>'}</div>`+leak;
+  d.hidden=false;
 }
 /* opponent autocomplete */
 let SG=[],SGi=-1;
@@ -552,7 +571,7 @@ async function loadAll(){
 }
 async function findGames(){
   const u=$('user').value.trim();if(!u){$('err').textContent='Type a chess.com username, or tap a player below.';return}
-  $('err').textContent='';ls.set('cr_user',u);UN=u.toLowerCase();GAMES=[];ARCH=[];Object.assign(F,{q:'',exact:'',tc:'',res:'',col:'',open:'',end:'',rated:'',elo:'',an:'',sort:'new'});$('oppQ').value='';['fEnd','fRated','fElo','fAn'].forEach(id=>$(id).value='');$('fSort').value='new';SHOW=40;$('games').innerHTML='';$('gstat').textContent='Looking up '+u+'…';$('findBtn').disabled=true;
+  $('err').textContent='';ls.set('cr_user',u);UN=u.toLowerCase();GAMES=[];ARCH=[];ALLV=false;Object.assign(F,{q:'',exact:'',tc:'',res:'',col:'',open:'',end:'',rated:'',elo:'',an:'',sort:'new'});$('oppQ').value='';['fEnd','fRated','fElo','fAn'].forEach(id=>$(id).value='');$('fSort').value='new';SHOW=40;$('games').innerHTML='';$('gstat').textContent='Looking up '+u+'…';$('findBtn').disabled=true;
   try{const r=await fetch('https://api.chess.com/pub/player/'+encodeURIComponent(UN)+'/games/archives');
     if(r.status===404){$('gstat').textContent='No chess.com player called '+u+'.';$('findBtn').disabled=false;return}
     if(!r.ok)throw new Error(r.status);
@@ -598,7 +617,7 @@ async function renderIns(){
     }
     h+=`<div class="acts"><button class="go" id="pzBtn"${open?'':' disabled'}>Practice my mistakes (${open})</button></div>`;
   }else h+=`<p class="how">Analyze a few games to see your accuracy, where you make mistakes, and to practise them as puzzles.</p>`;
-  $('insBody').innerHTML=h;
+  $('insBody').innerHTML=h;if(!ALLV&&GAMES.length)renderDash();
 }
 async function batch(){
   const btn=$('batchBtn');
@@ -668,6 +687,13 @@ document.querySelectorAll('.seg').forEach(sg=>sg.onclick=e=>{const b=e.target.cl
 $('fClear').onclick=()=>{Object.assign(F,{q:'',exact:'',tc:'',res:'',col:'',open:'',end:'',rated:'',elo:'',an:'',sort:'new'});$('oppQ').value='';['fOpen','fEnd','fRated','fElo','fAn'].forEach(id=>$(id).value='');$('fSort').value='new';SHOW=40;renderGames()};
 $('showMore').onclick=()=>{SHOW+=40;renderGames()};
 $('allBtn').onclick=loadAll;
+$('allToggle').onclick=()=>{ALLV=!ALLV;SHOW=40;renderGames();if(ALLV)$('gHead').scrollIntoView({behavior:'smooth',block:'start'})};
+$('dash').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
+  if(a==='last'){const g=GAMES[0];$('pgn').value=g.pgn;start(g.pgn)}
+  else if(a==='pz')startPuzzles();
+  else if(a==='batch'){$('ins').scrollIntoView({behavior:'smooth'});if(!BT)batch()}
+  else if(a==='ins')$('ins').scrollIntoView({behavior:'smooth'})};
+{const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.2});document.querySelectorAll('.fc').forEach(el=>io.observe(el))}
 $('games').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=GAMES[+b.dataset.g];$('pgn').value=g.pgn;start(g.pgn)};
 $('goBtn').onclick=()=>start($('pgn').value,false,$('user').value.trim());
 $('sampleBtn').onclick=()=>start(SAMPLE,true,'Morphy');
