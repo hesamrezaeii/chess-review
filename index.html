@@ -3,20 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Chess game review</title>
-<meta name="claude:search" content="A chess game review tool: paste a PGN from chess.com or lichess and a Stockfish engine running in the browser grades every move as best, inaccuracy, mistake or blunder. It shows an interactive board with best-move arrows, an evaluation bar and graph, accuracy per player and a list of key moments, with optional plain-language explanations of each error. Similar to chess.com Game Review or lichess computer analysis.">
+<title>Blundr — find the move that lost the game</title>
+<meta name="claude:search" content="Blundr is a chess game review app: type a chess.com username to list your games, or paste a PGN, and a Stockfish engine running in the browser rates every move from Brilliant to Blunder. It has a dark arena look with an animated board, evaluation bar and graph, best-move arrows, step-through engine lines and accuracy scores, much like chess.com Game Review or lichess analysis.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f2f0ea,#131517);--ink:light-dark(#1b1d1f,#ecebe6);--mut:light-dark(#62656a,#9a9da3);--pan:light-dark(#fff,#1d2023);--line:light-dark(#dcd8ce,#2c3034);--lt:#ebe3cf;--dk:#6f8f6a;--acc:#2f8f55;--bl:#d4352c;--mi:#e7841b;--in:#d9ae00}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#0b1210;--pan:#121d19;--pan2:#18271f;--ink:#eef3ee;--mut:#97a89f;--line:#253a31;--lt:#dfe6d6;--dk:#4f7a63;--acc:#ff5a5f;--go:#3ccf7e;--bl:#ff5a5f;--mi:#ff9f3a;--in:#f5c518}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
-h1,h2{line-height:1.05;margin:0}
+h1,h2,h3,.logo{line-height:1.05;margin:0;font-family:Sora,Figtree,sans-serif}
 button,select,input,textarea{font:inherit;font-size:16px;color:inherit}
-button{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--pan);padding:0 16px;cursor:pointer;font-weight:600}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--pan2);padding:0 16px;cursor:pointer;font-weight:600;transition:transform .12s,background .2s,border-color .2s}
+button:hover:not(:disabled){border-color:#3d5a4c}button:active:not(:disabled){transform:scale(.96)}
 button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff;box-shadow:0 6px 24px -8px #ff5a5f}button.go:hover:not(:disabled){background:#ff6f73;border-color:#ff6f73}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}@keyframes up{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
 button:disabled{opacity:.5;cursor:default}
 .wrap{max-width:1240px;margin:0 auto;padding:0 16px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -25,38 +26,78 @@ button:disabled{opacity:.5;cursor:default}
 <body>
 
 <style>
-header{background:#24312a;color:#f1ede2}
-header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-block:14px;flex-wrap:wrap}
-header h1{font-size:clamp(24px,4vw,34px);font-weight:800}
-header p{margin:0;color:#c9d3c4;font-size:15px}
-#newBtn{background:transparent;color:#f1ede2;border-color:#5d7464}
+header{position:sticky;top:0;z-index:20;background:rgba(11,18,16,.85);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
+.logo{font-size:26px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:flex-start;gap:3px;color:var(--ink);text-decoration:none}
+.logo span{background:var(--acc);color:#fff;font-size:12px;border-radius:6px;padding:2px 5px;margin-top:-2px;animation:pop .6s .2s both}
 </style>
-<header><div class="wrap"><div><h1>Game review</h1><p>Find your chess.com games and review them with Stockfish, right on your device.</p></div><button id="newBtn" hidden>New game</button></div></header>
+<header><div class="wrap"><a class="logo" href="#" id="logo">Blundr<span>??</span></a><button id="newBtn" hidden>New game</button></div></header>
 
 <style>
-#inp .wrap{padding-block:24px;display:grid;gap:14px;max-width:760px}
+#hero{overflow:hidden;background:radial-gradient(ellipse at 80% 20%,#1b3a2c 0,transparent 60%),var(--bg)}
+#hero .wrap{display:grid;gap:28px;padding-block:36px 28px;align-items:center;grid-template-columns:minmax(0,1fr)}
+@media(min-width:860px){#hero .wrap{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);padding-block:56px 40px}}
+#hero h1{font-size:clamp(36px,6vw,58px);font-weight:800;letter-spacing:-.03em;animation:up .6s both}
+#hero h1 em{font-style:normal;color:var(--acc)}
+#hero p{font-size:18px;color:var(--mut);max-width:34em;margin:14px 0 0;animation:up .6s .1s both}
+.stats{display:flex;gap:18px;flex-wrap:wrap;margin-top:18px;animation:up .6s .2s both}
+.stats b{display:block;font:800 22px Sora,sans-serif;color:var(--ink)}.stats span{font-size:14px;color:var(--mut)}
+.demo{position:relative;width:min(70vw,380px);justify-self:center;aspect-ratio:1;container-type:inline-size;border-radius:18px;overflow:hidden;box-shadow:0 30px 80px -30px #000,0 0 0 1px var(--line);animation:up .7s .15s both;transform:rotate(-2deg)}
+.demo .g{position:absolute;inset:0;display:grid;grid-template-columns:repeat(5,1fr)}
+.demo .g i:nth-child(odd){background:var(--lt)}.demo .g i:nth-child(even){background:var(--dk)}
+.dp{position:absolute;left:0;top:0;width:20%;height:20%;display:flex;align-items:center;justify-content:center;font-size:15cqw;line-height:1;font-family:"Segoe UI Symbol","DejaVu Sans",serif}
+.dq{color:#fff;-webkit-text-stroke:1.4px #1d1d1d;paint-order:stroke;animation:dq 7s infinite}
+.dn{color:#1d1d1d;animation:dn 7s infinite}
+.dk2{color:#1d1d1d;transform:translate(400%,100%)}
+.db{position:absolute;left:52%;top:36%;width:11cqw;height:11cqw;border-radius:50%;background:var(--acc);color:#fff;font:800 5cqw Sora,sans-serif;display:flex;align-items:center;justify-content:center;border:3px solid #fff;animation:db 7s infinite;z-index:3}
+.da{position:absolute;inset:0;animation:da 7s infinite}
+.dl{position:absolute;left:6%;bottom:6%;background:var(--go);color:#06140d;font:800 4.4cqw Figtree,sans-serif;border-radius:8px;padding:4px 10px;animation:da 7s infinite}
+@keyframes dq{0%,12%{transform:translate(0,400%);opacity:1}26%,54%{transform:translate(200%,200%);opacity:1}62%,100%{transform:translate(200%,200%);opacity:0}}
+@keyframes dn{0%,52%{transform:translate(300%,0)}64%,94%{transform:translate(200%,200%)}100%{transform:translate(300%,0)}}
+@keyframes db{0%,27%{transform:scale(0)}32%{transform:scale(1.3)}36%,56%{transform:scale(1)}60%,100%{transform:scale(0)}}
+@keyframes da{0%,68%{opacity:0}74%,94%{opacity:1}100%{opacity:0}}
+</style>
+<section id="hero"><div class="wrap">
+  <div>
+    <h1>Find the move that <em>lost</em> the game.</h1>
+    <p>Type your chess.com username. Blundr rates every move from Brilliant to Blunder, shows you the best line, and plays it out on the board.</p>
+    <div class="stats"><div><b>9</b><span>move ratings</span></div><div><b>Stockfish</b><span>on your device</span></div><div><b>Free</b><span>no limits</span></div></div>
+  </div>
+  <div class="demo" aria-hidden="true"><div class="g"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="dp dk2">♚︎</div><div class="dp dn">♞︎</div><div class="dp dq">♛︎</div>
+    <svg class="da" viewBox="0 0 5 5"><defs><marker id="dm" markerWidth="3" markerHeight="3" refX="1.2" refY="1.5" orient="auto"><path d="M0,0 L3,1.5 L0,3z" fill="#3ccf7e"/></marker></defs><line x1=".5" y1="4.5" x2="3.5" y2="1.5" stroke="#3ccf7e" stroke-width=".16" stroke-linecap="round" marker-end="url(#dm)"/></svg>
+    <div class="db">??</div><div class="dl">★ Best: Qxf7+</div>
+  </div>
+</div></section>
+
+<style>
+#inp .wrap{padding-block:8px 48px;display:grid;gap:14px;max-width:760px}
+.find{background:var(--pan);border:1px solid var(--line);border-radius:20px;padding:20px;display:grid;gap:14px;box-shadow:0 20px 60px -30px #000;animation:up .6s .25s both}
 label{font-weight:600;font-size:15px}
-textarea{width:100%;min-height:180px;border-radius:12px;border:1px solid var(--line);background:var(--pan);padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:14px}
+textarea{width:100%;min-height:180px;border-radius:12px;border:1px solid var(--line);background:var(--pan2);padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:14px}
 .row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
 .row>div{display:grid;gap:4px;flex:1 1 180px}
-input,select{min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--pan);padding:0 12px;width:100%}
+input,select{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--pan2);padding:0 12px;width:100%}
 .how{font-size:15px;color:var(--mut);margin:0}
 #err{color:var(--bl);font-weight:600;margin:0}
 </style>
 <style>
 #games{display:grid;gap:8px}
-.gm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;padding:10px 14px;font-weight:400;min-height:56px}
+.gm{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;padding:12px 16px;font-weight:400;min-height:60px;background:var(--pan);border-left:4px solid var(--c,var(--line));animation:up .4s both}
+.gm:hover:not(:disabled){background:var(--pan2)}
 .gm b{font-weight:600}.gm small{color:var(--mut);font-size:13px}
 .res{font-weight:800;align-self:center;grid-row:span 2}
 details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 #gstat{margin:0;color:var(--mut);font-size:15px}
 </style>
 <section id="inp"><div class="wrap">
+  <div class="find">
   <div class="row">
     <div><label for="user">chess.com username</label><input id="user" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
     <div><label for="depth">Engine strength</label><select id="depth"><option value="q">Quick (~0.5 s a move)</option><option value="s" selected>Standard (~1.5 s a move)</option><option value="d">Deep (~4 s a move)</option></select></div>
   </div>
   <div class="row"><button class="go" id="findBtn">Find my games</button><select id="gfilter" aria-label="Filter games" style="flex:1 1 140px;width:auto"><option value="">All games</option><option value="bullet">Bullet</option><option value="blitz">Blitz</option><option value="rapid">Rapid</option><option value="daily">Daily</option><option value="won">Wins</option><option value="lost">Losses</option></select></div>
+  </div>
   <p id="gstat" role="status"></p>
   <div id="games"></div>
   <button id="moreBtn" hidden>Load older games</button>
@@ -76,14 +117,14 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 .pl{display:flex;justify-content:space-between;align-items:center;font-weight:600;padding:6px 2px;gap:8px}
 .pl small{color:var(--mut);font-weight:400}
 .bw{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px}
-#evb{border-radius:6px;overflow:hidden;background:#2b2b2b;position:relative}
-#evw{position:absolute;left:0;right:0;bottom:0;background:#f4f2ec;transition:height .3s}
+#evb{border-radius:8px;overflow:hidden;background:#1d1d1d;position:relative}
+#evw{position:absolute;left:0;right:0;bottom:0;background:#f4f2ec;transition:height .5s cubic-bezier(.3,1.3,.5,1)}
 #evt{position:absolute;left:0;right:0;font-size:11px;text-align:center;font-weight:800;z-index:1}
-#bd{container-type:inline-size;position:relative;aspect-ratio:1;border-radius:6px;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:pan-y}
+#bd{container-type:inline-size;position:relative;aspect-ratio:1;border-radius:12px;box-shadow:0 24px 60px -24px #000,0 0 0 1px var(--line);overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:pan-y}
 #sqs{position:absolute;inset:0;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr)}
 .sq{position:relative}
 .l{background:var(--lt)}.d{background:var(--dk)}
-.line{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px}.line button{min-height:38px;padding:0 10px}.line button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.line{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px}.line button{min-height:38px;padding:0 10px}.line button.on{background:var(--acc);color:#fff;border-color:var(--acc);animation:pop .25s}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .hq{position:absolute;width:12.5%;height:12.5%;background:rgba(245,215,60,.45)}
 .pc{position:absolute;left:0;top:0;width:12.5%;height:12.5%;display:flex;align-items:center;justify-content:center;font-size:10.6cqw;line-height:1;z-index:2;transition:transform .2s ease;will-change:transform;font-family:"Segoe UI Symbol","DejaVu Sans","Noto Sans Symbols 2",serif}
@@ -93,7 +134,7 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 .co{position:absolute;font-size:10px;font-weight:800;line-height:1;z-index:1}
 .co.f{right:3px;bottom:2px}.co.r{left:3px;top:3px}
 .l .co{color:var(--dk)}.d .co{color:var(--lt)}
-.bad{position:absolute;z-index:4;width:22px;height:22px;margin:-6px 0 0 -16px;border-radius:50%;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff}
+.bad{position:absolute;z-index:4;width:22px;height:22px;margin:-6px 0 0 -16px;border-radius:50%;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;animation:pop .35s both}
 #arw{position:absolute;inset:0;pointer-events:none;z-index:3}
 .nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
 </style>
@@ -107,17 +148,17 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 
 <style>
 .side{display:grid;gap:16px;align-content:start}
-.card{background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:18px;animation:up .45s both}
 #prog{display:grid;gap:8px}
 #pbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
-#pfill{height:100%;width:0;background:var(--acc);transition:width .2s}
+#pfill{height:100%;width:0;background:linear-gradient(90deg,var(--acc),#ffb35a,var(--acc));background-size:200% 100%;animation:sh 1.2s linear infinite;transition:width .3s}@keyframes sh{to{background-position:-200% 0}}
 #ptxt{font-size:15px;color:var(--mut)}
 #mv h2{font-size:22px;margin-bottom:6px}
 #mv p{margin:0 0 8px}
-.tag{display:inline-block;color:#fff;border-radius:6px;padding:1px 8px;font-size:14px;font-weight:800;margin-left:6px;vertical-align:2px}
+.tag{display:inline-block;color:#fff;border-radius:6px;padding:1px 8px;font-size:14px;font-weight:800;margin-left:6px;vertical-align:4px;animation:pop .35s both}
 #ai{white-space:pre-wrap;border-left:3px solid var(--acc);padding-left:12px;margin-top:10px}
 .sum{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:6px 14px;align-items:center;font-size:15px}
-.sum b{font-size:26px;font-weight:800}
+.sum b{font:800 28px Sora,sans-serif;color:var(--go)}
 .sum .h{font-weight:600;color:var(--mut)}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
 </style>
@@ -144,6 +185,7 @@ h3{margin:0 0 10px;font-size:17px}
 </div>
 </div></section>
 
+<footer style="border-top:1px solid var(--line);padding:20px 16px;text-align:center;color:var(--mut);font-size:13px">Blundr · Engine: Stockfish (GPL v3) via stockfish.js · Not affiliated with chess.com</footer>
 <script src="chess.js"></script>
 <script>
 {
@@ -261,7 +303,7 @@ function moveCard(){
   s+=`<p>Eval after move: <b>${fmt(G.ev[cur])}</b>${G.loss[cur]!=null&&G.loss[cur]>=1?` · ${who} lost ${G.loss[cur].toFixed(0)}% winning chance`:''}</p>`;
   if(c&&DESC[c])s+=`<p>${DESC[c]}</p>`;
   let a='';
-  if(b&&c&&!['best','brilliant','great'].includes(c)){s+=`<p>Best was <b style="color:var(--acc)">${esc(b.san)}</b> (${fmt(G.ev[cur-1])})</p>`;a+=vb(cur-1,`Best line instead of ${m.san}`,`Why ${b.san} is best`)}
+  if(b&&c&&!['best','brilliant','great'].includes(c)){s+=`<p>Best was <b style="color:var(--go)">${esc(b.san)}</b> (${fmt(G.ev[cur-1])})</p>`;a+=vb(cur-1,`Best line instead of ${m.san}`,`Why ${b.san} is best`)}
   if(c&&ERR.includes(c))a+=vb(cur,`What ${m.san} allows`,`Show their best reply`);
   else if(c)a+=vb(cur,`Follow-up after ${m.san}`,'Show the follow-up');
   if(sample&&c&&ERR.includes(c))a+=`<button id="exBtn">Explain this move</button>`;
@@ -296,7 +338,7 @@ function summary(){
   for(let i=1;i<=G.mv.length;i++){const l=G.loss[i];if(l==null)continue;const s=st[G.mv[i-1].color];s.a.push(Math.max(0,Math.min(100,103.1668*Math.exp(-0.04354*l)-3.1669)));if(s[G.cl[i]]!=null)s[G.cl[i]]++}
   const acc=s=>s.a.length?(s.a.reduce((x,y)=>x+y,0)/s.a.length).toFixed(1):'–';
   const nm=c=>esc(G.h[c==='w'?'White':'Black']||(c==='w'?'White':'Black'))+(c===G.me?' (you)':'');
-  let h=`<span></span><span class="h">${nm('w')}</span><span class="h">${nm('b')}</span><span>Accuracy</span><b>${acc(st.w)}</b><b>${acc(st.b)}</b>`;
+  let h=`<span></span><span class="h">${nm('w')}</span><span class="h">${nm('b')}</span><span>Accuracy</span><b data-n="${acc(st.w)}">${acc(st.w)}</b><b data-n="${acc(st.b)}">${acc(st.b)}</b>`;
   for(const k of K)h+=`<span><span class="dot" style="background:${CL[k][1]}"></span>${PL[k]}</span><span>${st.w[k]}</span><span>${st.b[k]}</span>`;
   $('sum').innerHTML=h;
   const km=[];for(let i=1;i<=G.mv.length;i++)if(G.mv[i-1].color===G.me&&['blunder','mistake','miss','brilliant','great'].includes(G.cl[i]))km.push(i);
@@ -305,6 +347,7 @@ function summary(){
   $('km').innerHTML=list.length?list.map(i=>{const m=G.mv[i-1],c=CL[G.cl[i]],e=ERR.includes(G.cl[i]);return`<button data-i="${i}"><span>${Math.ceil(i/2)}${m.color==='w'?'.':'...'} <b>${esc(m.san)}</b>${e?' · best '+esc(G.bm[i-1]?.san||''):''}</span><span style="color:${c[1]};font-weight:800">${c[2]} ${c[0]}${e?' −'+G.loss[i].toFixed(0)+'%':''}</span></button>`}).join(''):`<p class="how">${G.done?'No big mistakes or standout moves from you in this game.':'Appear as the engine works.'}</p>`;
 }
 let raf=0,pi=-1;function paint(i){pi=Math.max(pi,i);if(raf)return;raf=requestAnimationFrame(()=>{raf=0;summary();moveList();graph();if(pi>=cur-1&&!V){drawBoard();moveCard()}pi=-1})}
+function countUp(){if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;document.querySelectorAll('#sum b[data-n]').forEach(el=>{const t=parseFloat(el.dataset.n);if(isNaN(t))return;const t0=performance.now();const f=n=>{const k=Math.min(1,(n-t0)/900),v=t*(1-Math.pow(1-k,3));el.textContent=v.toFixed(1);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)})}
 function show(){if(!G)return;drawBoard();moveCard();moveList();graph();}
 function step(d){if(!G)return;if(V){V.k=Math.max(0,Math.min(V.fens.length,V.k+d));drawBoard();moveCard()}else go(cur+d)}
 function go(i){if(!G)return;V=null;cur=Math.max(0,Math.min(G.mv.length,i));show()}
@@ -354,7 +397,7 @@ async function analyze(){
     $('ptxt').textContent=`Analyzing position ${done} of ${n}`+(done<n?` · about ${el<60?Math.ceil(el)+' s':Math.ceil(el/60)+' min'} left`:'');
     paint(i);
   }
-  G.done=true;$('prog').style.display='none';summary();show();
+  G.done=true;$('prog').style.display='none';summary();show();countUp();
   if(sample)$('coachCard').hidden=false;
 }
 
@@ -368,7 +411,7 @@ function start(txt,demo){
   const u=$('user').value.trim().toLowerCase();
   G.me=u&&(G.h.Black||'').toLowerCase()===u?'b':'w';
   flip=G.me==='b';
-  $('inp').style.display='none';$('rev').style.display='block';$('newBtn').hidden=false;$('coachCard').hidden=true;$('coach').textContent='';
+  $('inp').style.display='none';$('hero').style.display='none';$('rev').style.display='block';scrollTo(0,0);$('newBtn').hidden=false;$('coachCard').hidden=true;$('coach').textContent='';
   players();summary();show();analyze();
 }
 
@@ -409,9 +452,9 @@ const DRAW=['agreed','repetition','stalemate','insufficient','50move','timevsins
 function gres(g){const me=g.white.username.toLowerCase()===UN?g.white:g.black;return me.result==='win'?'won':DRAW.includes(me.result)?'draw':'lost'}
 function renderGames(){
   const f=$('gfilter').value,list=GAMES.map((g,i)=>[g,i]).filter(([g])=>!f||g.time_class===f||gres(g)===f);
-  const col={won:'var(--acc)',lost:'#ca3431',draw:'var(--mut)'},lab={won:'Won',lost:'Lost',draw:'Draw'};
-  $('games').innerHTML=list.map(([g,i])=>{const w=g.white.username.toLowerCase()===UN,me=w?g.white:g.black,op=w?g.black:g.white,r=gres(g),d=new Date(g.end_time*1000);
-    return`<button class="gm" data-g="${i}"><span>vs <b>${esc(op.username)}</b> (${esc(op.rating)}) · ${w?'White':'Black'}</span><span class="res" style="color:${col[r]}">${lab[r]}</span><small>${esc(g.time_class)} · ${d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})} ${d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})} · you ${esc(me.rating)}</small></button>`}).join('');
+  const col={won:'var(--go)',lost:'var(--acc)',draw:'var(--mut)'},lab={won:'Won',lost:'Lost',draw:'Draw'};
+  $('games').innerHTML=list.map(([g,i],k)=>{const w=g.white.username.toLowerCase()===UN,me=w?g.white:g.black,op=w?g.black:g.white,r=gres(g),d=new Date(g.end_time*1000);
+    return`<button class="gm" data-g="${i}" style="--c:${col[r]};animation-delay:${Math.min(k,12)*35}ms"><span>vs <b>${esc(op.username)}</b> (${esc(op.rating)}) · ${w?'White':'Black'}</span><span class="res" style="color:${col[r]}">${lab[r]}</span><small>${esc(g.time_class)} · ${d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})} ${d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})} · you ${esc(me.rating)}</small></button>`}).join('');
   $('gstat').textContent=GAMES.length?`${list.length} of ${GAMES.length} games loaded`+(ARCH.length?' · older months available':''):'';
   $('moreBtn').hidden=!ARCH.length;
 }
@@ -434,7 +477,7 @@ async function findGames(){
     ARCH=((await r.json()).archives||[]).slice().reverse();
     if(!ARCH.length){$('gstat').textContent=u+' has no games yet.';$('findBtn').disabled=false;return}
     await loadMore();
-  }catch(e){$('gstat').textContent="Couldn't reach chess.com from here. If you're viewing this inside Claude, use the hosted version for username search, or paste a PGN below."}
+  }catch(e){$('gstat').textContent="Couldn't reach chess.com from here. Inside Claude, username search is blocked: open hesamrezaeii.github.io/chess-review, or paste a PGN below."}
   $('findBtn').disabled=false;
 }
 $('findBtn').onclick=findGames;
@@ -444,7 +487,8 @@ $('gfilter').onchange=renderGames;
 $('games').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=GAMES[+b.dataset.g];$('pgn').value=g.pgn;start(g.pgn)};
 $('goBtn').onclick=()=>start($('pgn').value);
 $('sampleBtn').onclick=()=>{const u=$('user').value;$('user').value='Morphy';start(SAMPLE,true);$('user').value=u};
-$('newBtn').onclick=()=>{run++;if(W&&pend){W.postMessage('stop')}$('rev').style.display='none';$('inp').style.display='block';$('newBtn').hidden=true};
+$('newBtn').onclick=()=>{run++;if(W&&pend){W.postMessage('stop')}$('rev').style.display='none';$('inp').style.display='block';$('hero').style.display='block';$('newBtn').hidden=true};
+$('logo').onclick=e=>{e.preventDefault();if($('rev').style.display==='block')$('newBtn').click()};
 $('stopBtn').onclick=()=>{run++;if(W)W.postMessage('stop');pend=null;$('ptxt').textContent='Stopped. Results so far are shown.';$('stopBtn').disabled=true;G.done=true;show()};
 $('b0').onclick=()=>{if(V){V.k=0;drawBoard();moveCard()}else go(0)};$('bp').onclick=()=>step(-1);$('bn').onclick=()=>step(1);$('be').onclick=()=>{if(V){V.k=V.fens.length;drawBoard();moveCard()}else go(G?G.mv.length:0)};
 $('mv').onclick=e=>{const b=e.target.closest('button');if(!b||!G)return;if(b.id==='vBack'){V=null;show()}else if(b.dataset.k){V.k=+b.dataset.k;drawBoard();moveCard()}else if(b.dataset.v!=null)openLine(+b.dataset.v,b.dataset.l)};
