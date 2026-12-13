@@ -89,6 +89,7 @@ textarea{width:100%;min-height:180px;border-radius:12px;border:1px solid var(--l
 input,select{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--pan2);padding:0 12px;width:100%}
 .how{font-size:15px;color:var(--mut);margin:0}
 #err{color:var(--bl);font-weight:600;margin:0}
+.meck{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--mut);margin-top:6px;min-height:32px;cursor:pointer}.meck input{width:20px;height:20px;min-height:0;accent-color:var(--acc)}
 #flt{display:grid;gap:10px;background:var(--pan);border:1px solid var(--line);border-radius:20px;padding:16px}
 .srch{position:relative}
 #oppQ{padding-left:40px;background:var(--pan2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%2397a89f' stroke-width='2.2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='M12.5 12.5 17 17'/%3E%3C/svg%3E") no-repeat 14px center}
@@ -124,7 +125,7 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 <section id="inp"><div class="wrap">
   <div class="find">
   <div class="row">
-    <div><label for="user">chess.com username</label><input id="user" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Your username"></div>
+    <div><label for="user">chess.com username</label><input id="user" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Any chess.com username"><label class="meck"><input type="checkbox" id="isMe"> This is my account</label></div>
     <div><label for="depth">Engine strength</label><select id="depth"><option value="q">Quick (~0.3 s a move)</option><option value="s" selected>Standard (~1 s a move)</option><option value="d">Deep (~2.5 s a move)</option></select></div>
   </div>
   <div><span class="how">Or look at a top player:</span><div class="chips" id="stars"></div></div>
@@ -177,7 +178,7 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 <section id="ins" hidden><div class="wrap">
   <h2>Patterns for <span id="insWho" style="color:var(--acc)"></span></h2>
   <div id="insBody"></div>
-  <div class="acts"><button id="batchBtn">Analyze my last 20 games</button></div>
+  <div class="acts"><button id="batchBtn">Analyze last 20 games</button></div>
   <p id="insMsg" role="status"></p>
 </div></section>
 
@@ -278,8 +279,8 @@ h3{margin:0 0 10px;font-size:17px}
 #coach{white-space:pre-wrap}
 </style>
   <div class="card gonly"><h3>Evaluation</h3><svg id="gr" role="img" aria-label="Evaluation graph; tap to jump to a move"></svg></div>
-  <div class="card gonly"><h3>Your key moments</h3><div id="km"><p class="how">Appear as the engine works.</p></div></div>
-  <div class="card gonly" id="clkCard" hidden><h3>Your clock</h3><div id="clk"></div></div>
+  <div class="card gonly"><h3 id="kmH">Key moments</h3><div id="km"><p class="how">Appear as the engine works.</p></div></div>
+  <div class="card gonly" id="clkCard" hidden><h3 id="clkH">Clock</h3><div id="clk"></div></div>
   <div class="card gonly" id="coachCard" hidden><h3>Coach's summary</h3><button id="coachBtn">Summarize what to work on</button><div id="coach"></div></div>
   <div class="card gonly"><h3>Moves</h3><div id="ml"></div></div>
 </div>
@@ -329,6 +330,6 @@ h3{margin:0 0 10px;font-size:17px}
 
 <footer style="border-top:1px solid var(--line);padding:20px 16px;text-align:center;color:var(--mut);font-size:13px">Ferzly is named after the <i>ferz</i>, the Persian ancestor of the chess queen and the king’s advisor. · Engine: Stockfish 19 (GPL v3) via stockfish.js · Openings: lichess chess-openings (CC0) · Not affiliated with chess.com</footer>
 <script src="chess.js?v=3"></script>
-<script src="app.js?v=10"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

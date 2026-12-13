@@ -20,6 +20,10 @@ const SAMPLE=`[Event "Paris"]
 1. e4 e5 2. Nf3 d6 3. d4 Bg4 4. dxe5 Bxf3 5. Qxf3 dxe5 6. Bc4 Nf6 7. Qb3 Qe7 8. Nc3 c6 9. Bg5 b5 10. Nxb5 cxb5 11. Bxb5+ Nbd7 12. O-O-O Rd8 13. Rxd7 Rxd7 14. Rd1 Qe6 15. Bxd7+ Nxd7 16. Qb8+ Nxb8 17. Rd8# 1-0`;
 
 /* ---------- state ---------- */
+let ME=(ls.get('cr_me')||'').toLowerCase();
+function who(name){const n=String(name||'Player'),own=!!ME&&n.toLowerCase()===ME;return{own,S:own?'You':n,s:own?'you':n,P:own?'Your':n+'’s',p:own?'your':n+'’s',is:own?'you’re':n+' is',v:own?'':'s'}}
+const whoU=()=>who(ls.get('cr_user')||UN);
+const nameIn=(gm,c)=>(c==='w'?gm.h.White:gm.h.Black)||(c==='w'?'White':'Black');
 let G=null,cur=0,flip=false,V=null,R=null,PZ=null,SEL=null,sample=null,UN=(ls.get('cr_user')||'').toLowerCase();
 let TOK={dead:true},BT=null;
 const X=new Map();
@@ -141,31 +145,31 @@ function firstCap(fen,ucis,parity){const c=new Chess(fen);for(let j=0;j<Math.min
 const amount=x=>x>=9?'a queen or more':x>=5?`${x} points (a rook or more)`:x>=3?`${x} points (a piece)`:x===2?'two pawns':'a pawn';
 function explainMove(gm,i){
   if(gm.ex[i])return gm.ex[i];
-  const m=gm.mv[i-1],s=m.color==='w'?1:-1,b=gm.bm[i-1],r=gm.bm[i],evA=gm.ev[i],evB=gm.ev[i-1],out=[];let cat='positional';
+  const m=gm.mv[i-1],s=m.color==='w'?1:-1,b=gm.bm[i-1],r=gm.bm[i],evA=gm.ev[i],evB=gm.ev[i-1],out=[],w=who(nameIn(gm,m.color));let cat='positional';
   const mateFor=e=>e&&e.mate!=null&&Math.abs(e.mate)>=1?e.mate*s:null;
   if(mateFor(evA)!=null&&mateFor(evA)<0&&r){out.push(`This allows a forced mate in ${Math.abs(evA.mate)}: ${r.line.slice(0,5).join(' ')}.`);cat='mate'}
-  else if(mateFor(evB)>0&&!(mateFor(evA)>0)&&b){out.push(`You had a forced mate in ${Math.abs(evB.mate)}, starting with ${b.san} (${b.line.slice(0,5).join(' ')}).`);cat='missed-mate'}
+  else if(mateFor(evB)>0&&!(mateFor(evA)>0)&&b){out.push(`${w.S} had a forced mate in ${Math.abs(evB.mate)}, starting with ${b.san} (${b.line.slice(0,5).join(' ')}).`);cat='missed-mate'}
   else{
     if(r&&r.fens&&r.fens.length){
       const k=Math.min(r.fens.length,4),lost=s*(mat(gm.fens[i])-mat(r.fens[k-1]));
       if(lost>=2){
         const f=forkOf(r.fens[0],r.ucis[0].slice(2,4)),cap=firstCap(gm.fens[i],r.ucis,0),seq=r.line.slice(0,k).join(' ');
-        if(f){out.push(`It allows ${r.line[0]}, a ${f.piece} fork hitting your ${f.names.join(' and ')}. After ${seq} you're down ${amount(lost)}.`);cat='fork'}
-        else if(cap&&cap.to===m.to){out.push(`Your ${NAME[m.piece]} on ${m.to} can simply be taken: after ${seq} you're down ${amount(lost)}.`);cat='hanging'}
-        else if(cap){out.push(`This leaves your ${NAME[cap.captured]} on ${cap.to} unprotected: ${seq} wins ${amount(lost)}.`);cat='hanging'}
-        else{out.push(`After ${seq} you lose ${amount(lost)}.`);cat='hanging'}
+        if(f){out.push(`It allows ${r.line[0]}, a ${f.piece} fork hitting ${w.p} ${f.names.join(' and ')}. After ${seq} ${w.is} down ${amount(lost)}.`);cat='fork'}
+        else if(cap&&cap.to===m.to){out.push(`${w.P} ${NAME[m.piece]} on ${m.to} can simply be taken: after ${seq} ${w.is} down ${amount(lost)}.`);cat='hanging'}
+        else if(cap){out.push(`This leaves ${w.p} ${NAME[cap.captured]} on ${cap.to} unprotected: ${seq} wins ${amount(lost)}.`);cat='hanging'}
+        else{out.push(`After ${seq} ${w.s} lose${w.v} ${amount(lost)}.`);cat='hanging'}
       }
     }
     if(!out.length&&b&&b.fens&&b.fens.length){
       const k=Math.min(b.fens.length,4),gain=s*(mat(b.fens[k-1])-mat(gm.fens[i-1]));
       if(gain>=2){const f=forkOf(b.fens[0],b.ucis[0].slice(2,4));
-        if(f){out.push(`You missed ${b.san}, a ${f.piece} fork on the ${f.names.join(' and ')}. It wins ${amount(gain)}: ${b.line.slice(0,k).join(' ')}.`);cat='missed-fork'}
-        else{out.push(`You missed ${b.san}, which wins ${amount(gain)}: ${b.line.slice(0,k).join(' ')}.`);cat='missed-win'}}
+        if(f){out.push(`${w.S} missed ${b.san}, a ${f.piece} fork on the ${f.names.join(' and ')}. It wins ${amount(gain)}: ${b.line.slice(0,k).join(' ')}.`);cat='missed-fork'}
+        else{out.push(`${w.S} missed ${b.san}, which wins ${amount(gain)}: ${b.line.slice(0,k).join(' ')}.`);cat='missed-win'}}
     }
     if(!out.length)out.push(b?`No material is lost right away, but ${b.san} keeps a better position: ${fmt(evB)} instead of ${fmt(evA)}. The engine's plan: ${b.line.slice(0,4).join(' ')}.`:`The position got worse: ${fmt(evB)} became ${fmt(evA)}.`);
   }
-  if(gm.cl[i]==='miss')out.push('Your opponent had just gone wrong, and this move let them off the hook.');
-  if(press(gm,i))out.push(`You had only ${tStr(before(gm,i))} on the clock.`);
+  if(gm.cl[i]==='miss')out.push('The opponent had just gone wrong, and this move let them off the hook.');
+  if(press(gm,i))out.push(`${w.S} had only ${tStr(before(gm,i))} on the clock.`);
   return gm.ex[i]={text:out.join(' '),cat};
 }
 
@@ -319,10 +323,10 @@ async function checkRetry(r,mv){
   r.checking=false;r.tries++;if(r.ok&&r.tries===1&&!r.hint&&!r.show)markSolved(r);
   if(R===r){drawBoard();moveCard()}
 }
-function retryAt(i){const b=G.bm[i-1];R={fen:G.fens[i-1],best:b.uci,bs:b.san,pl:G.mv[i-1].san,cl:G.cl[i],ev:G.ev[i-1],tries:0,src:'game',i};V=null;SEL=null;drawBoard();moveCard()}
+function retryAt(i){const b=G.bm[i-1];R={player:nameIn(G,G.mv[i-1].color),fen:G.fens[i-1],best:b.uci,bs:b.san,pl:G.mv[i-1].san,cl:G.cl[i],ev:G.ev[i-1],tries:0,src:'game',i};V=null;SEL=null;drawBoard();moveCard()}
 async function startPuzzles(){
   const recs=(await DB.all()).filter(r=>r.meta&&r.meta.user===UN).sort((a,b)=>b.meta.date-a.meta.date),done=solvedSet(),list=[];
-  for(const r of recs)for(const p of r.meta.pz)if(!done.has(solvedKey(p)))list.push(p);
+  for(const r of recs)for(const p of r.meta.pz)if(!done.has(solvedKey(p)))list.push({...p,player:ls.get('cr_user')||r.meta.user});
   if(!list.length){$('insMsg').textContent='No unsolved mistakes yet. Analyze more games first.';return}
   list.sort((a,b)=>b.loss-a.loss);
   PZ={list:list.slice(0,60),k:0};G=null;V=null;showScreen('rev');loadPuzzle();
@@ -330,7 +334,7 @@ async function startPuzzles(){
 function loadPuzzle(){
   const p=PZ.list[PZ.k];R={...p,tries:0,src:'pz'};flip=stmOf(p.fen)<0;sqFlip=null;SEL=null;
   $('plTop').innerHTML=`<span>Practice · ${PZ.k+1} of ${PZ.list.length}</span><small>${esc(CL[p.cl][0])}</small>`;
-  $('plBot').innerHTML=`<span>Your game vs ${esc(p.vs||'opponent')}</span><small>move ${esc(p.n)}</small>`;
+  $('plBot').innerHTML=`<span>${esc(who(p.player).P)} game vs ${esc(p.vs||'opponent')}</span><small>move ${esc(p.n)}</small>`;
   drawBoard();moveCard();
 }
 
@@ -341,7 +345,7 @@ function lineBtns(L){const base=L.base.split(' '),wt=base[1]==='w';let n=+base[5
 function moveCard(){
   const el=$('mv');
   if(R){
-    const side=stmOf(R.fen)>0?'White':'Black';let s=`<h2>Find the better move</h2><p>You played <b>${esc(R.pl)}</b> here <span class="tag" style="background:${CL[R.cl][1]}">${CL[R.cl][2]} ${CL[R.cl][0]}</span>. ${side} to move: drag or tap a piece.</p>`;
+    const side=stmOf(R.fen)>0?'White':'Black';let s=`<h2>Find the better move</h2><p>${esc(who(R.player).S)} played <b>${esc(R.pl)}</b> here <span class="tag" style="background:${CL[R.cl][1]}">${CL[R.cl][2]} ${CL[R.cl][0]}</span>. ${side} to move: drag or tap a piece.</p>`;
     if(R.checking)s+=`<p class="how">Checking ${esc(R.mv.san)}…</p>`;
     else if(R.mv&&R.ok)s+=`<p class="ok">✓ <b>${esc(R.mv.san)}</b>. ${esc(R.msg)}</p><div class="acts">${R.src==='pz'?`<button class="go" id="pzNext">Next puzzle</button>`:`<button class="go" id="rBack">Back to game</button>`}${R.mv.san!==R.bs?`<button id="rShow">Show ${esc(R.bs)}</button>`:''}</div>`;
     else if(R.mv)s+=`<p class="no">✕ <b>${esc(R.mv.san)}</b> isn't it. ${esc(R.msg)}</p><div class="acts"><button class="go" id="rAgain">Try again</button><button id="rShow">Show solution</button></div>`;
@@ -357,7 +361,7 @@ function moveCard(){
   if(!cur){el.innerHTML=`<h2>Start position</h2>${G.opening?`<p>Opening: <b>${esc(G.opening)}</b>${G.eco?' ('+esc(G.eco)+')':''}</p>`:''}<p>${G.done&&G.bm[0]?'Engine best: <b>'+esc(G.bm[0].san)+'</b>':'Use the arrows, swipe the board, tap a move, or move a piece to explore.'}</p><div class="acts">${vb(0,'Engine line from the start','Show engine line')}</div>`;return}
   const m=G.mv[cur-1],c=G.cl[cur],n=Math.ceil(cur/2)+(m.color==='w'?'. ':'... '),mine=m.color===G.me,b=G.bm[cur-1];
   let s=`<h2>${esc(n+m.san)}${c&&CL[c]?`<span class="tag" style="background:${CL[c][1]}">${CL[c][2]} ${CL[c][0]}</span>`:''}</h2>`;
-  s+=`<p>Eval after move: <b>${fmt(G.ev[cur])}</b>${G.loss[cur]!=null&&G.loss[cur]>=1?` · ${mine?'You':'They'} lost ${G.loss[cur].toFixed(0)}% winning chance`:''}</p>`;
+  s+=`<p>Eval after move: <b>${fmt(G.ev[cur])}</b>${G.loss[cur]!=null&&G.loss[cur]>=1?` · ${esc(who(nameIn(G,m.color)).S)} lost ${G.loss[cur].toFixed(0)}% winning chance`:''}</p>`;
   if(G.spent[cur]!=null)s+=`<p class="clk${press(G,cur)?' hot':''}">⏱ Took ${secs(G.spent[cur])} · ${tStr(G.clk[cur])} left${press(G,cur)?' · under time pressure':''}</p>`;
   if(c&&DESC[c])s+=`<p>${DESC[c]}</p>`;
   if(c==='book'&&G.opening&&cur<=G.book.length)s+=`<p class="how">${esc(G.opening)}</p>`;
@@ -413,25 +417,26 @@ function summary(){
   const acc=s=>s.a.length?avg(s.a):null;
   $('opn').innerHTML=(G.opening?`<b>${esc(G.opening)}</b>${G.eco?' · '+esc(G.eco):''}`:'')+(G.cached?`<span class="how"> · analyzed earlier (${{q:'Quick',s:'Standard',d:'Deep'}[G.cached]||''}) <button id="reBtn" class="mini">Re-analyze</button></span>`:'');
   const ring=c=>{const a=acc(st[c]),col=a==null?'#3b4a43':a>=85?'#3ccf7e':a>=70?'#9bd34a':a>=55?'#f5c518':'#ff5a5f',C=263.9,off=a==null?C:C*(1-a/100),h=G.h,name=h[c==='w'?'White':'Black']||(c==='w'?'White':'Black'),el=h[c==='w'?'WhiteElo':'BlackElo'];const gr=gameRating(a,st[c].a.length,+el||0);
-    return`<div class="p2${c===G.me?' me':''}"><div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="trk"/><circle cx="50" cy="50" r="42" class="arc" stroke="${col}" stroke-dasharray="${C}" stroke-dashoffset="${G.done?C:off}" data-off="${off}"/></svg><b data-n="${a==null?'':a.toFixed(1)}" style="color:${col}">${a==null?'–':a.toFixed(1)}</b></div><div class="nm"><span class="pcI">${c==='w'?'♔':'♚'}</span> ${esc(name)}${c===G.me?'<span class="you">You</span>':''}</div><small>${el?'rated '+esc(el):''}</small><div class="grt"><b>${gr&&G.done?gr:'–'}</b><span>game rating</span></div></div>`};
+    return`<div class="p2${c===G.me?' me':''}"><div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="trk"/><circle cx="50" cy="50" r="42" class="arc" stroke="${col}" stroke-dasharray="${C}" stroke-dashoffset="${G.done?C:off}" data-off="${off}"/></svg><b data-n="${a==null?'':a.toFixed(1)}" style="color:${col}">${a==null?'–':a.toFixed(1)}</b></div><div class="nm"><span class="pcI">${c==='w'?'♔':'♚'}</span> ${esc(name)}${who(name).own?'<span class="you">You</span>':''}</div><small>${el?'rated '+esc(el):''}</small><div class="grt"><b>${gr&&G.done?gr:'–'}</b><span>game rating</span></div></div>`};
   let h=`<div class="acc2">${ring('w')}<span class="vs">vs</span>${ring('b')}</div><div class="rt">`;
   for(const k of K){const a=st.w[k],b=st.b[k];h+=`<span class="n${a?'':' z'}">${a}</span><span class="m${a||b?'':' z'}"><i style="background:${CL[k][1]}">${CL[k][2]}</i>${CL[k][0]}</span><span class="n${b?'':' z'}">${b}</span>`}
-  $('sum').innerHTML=h+'</div><p class="how fn">Game rating is Ferzly’s estimate of the level you played at in this game, based on accuracy and adjusted for game length. Chess.com uses its own formula, so expect some difference.</p>';if(G.done)requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('#sum .arc').forEach(a=>a.style.strokeDashoffset=a.dataset.off)));
+  $('sum').innerHTML=h+'</div><p class="how fn">Game rating is Ferzly’s estimate of the level each player played at in this game, based on accuracy and adjusted for game length. Chess.com uses its own formula, so expect some difference.</p>';if(G.done)requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('#sum .arc').forEach(a=>a.style.strokeDashoffset=a.dataset.off)));
   const km=[];for(let i=1;i<=G.mv.length;i++)if(G.mv[i-1].color===G.me&&['blunder','mistake','miss','brilliant','great'].includes(G.cl[i]))km.push(i);
   const bad=km.filter(i=>ERR.includes(G.cl[i])).sort((a,b)=>G.loss[b]-G.loss[a]).slice(0,6),good=km.filter(i=>!ERR.includes(G.cl[i]));
   const list=[...bad,...good].sort((a,b)=>a-b);
-  $('km').innerHTML=list.length?list.map(i=>{const m=G.mv[i-1],c=CL[G.cl[i]],e=ERR.includes(G.cl[i]);return`<button data-i="${i}"><span>${Math.ceil(i/2)}${m.color==='w'?'.':'...'} <b>${esc(m.san)}</b>${e?' · best '+esc(G.bm[i-1]?.san||''):''}${press(G,i)&&e?' · ⏱':''}</span><span style="color:${c[1]};font-weight:800">${c[2]} ${c[0]}${e?' −'+G.loss[i].toFixed(0)+'%':''}</span></button>`}).join(''):`<p class="how">${G.done?'No big mistakes or standout moves from you in this game.':'Appear as the engine works.'}</p>`;
+  $('km').innerHTML=list.length?list.map(i=>{const m=G.mv[i-1],c=CL[G.cl[i]],e=ERR.includes(G.cl[i]);return`<button data-i="${i}"><span>${Math.ceil(i/2)}${m.color==='w'?'.':'...'} <b>${esc(m.san)}</b>${e?' · best '+esc(G.bm[i-1]?.san||''):''}${press(G,i)&&e?' · ⏱':''}</span><span style="color:${c[1]};font-weight:800">${c[2]} ${c[0]}${e?' −'+G.loss[i].toFixed(0)+'%':''}</span></button>`}).join(''):`<p class="how">${G.done?'No big mistakes or standout moves from '+esc(who(nameIn(G,G.me)).s)+' in this game.':'Appear as the engine works.'}</p>`;
+  const wg=who(nameIn(G,G.me));$('kmH').textContent=wg.P+' key moments';$('clkH').textContent=wg.P+' clock';
   clockCard();
 }
 function clockCard(){
-  const has=G.spent.some(x=>x!=null);$('clkCard').hidden=!has;if(!has)return;
+  const has=G.spent.some(x=>x!=null);$('clkCard').hidden=!has;if(!has)return;const w=who(nameIn(G,G.me));
   const mine=[],theirs=[];for(let i=1;i<=G.mv.length;i++)if(G.spent[i]!=null)(G.mv[i-1].color===G.me?mine:theirs).push(i);
   const mx=Math.max(1,...mine.map(i=>G.spent[i]));
   const tp=mine.filter(i=>press(G,i)),tpErr=tp.filter(i=>BIG.includes(G.cl[i]));
   const longest=mine.slice().sort((a,b)=>G.spent[b]-G.spent[a])[0];
-  $('clk').innerHTML=`<p>Your average move: <b>${secs(avg(mine.map(i=>G.spent[i]))||0)}</b> · opponent: <b>${secs(avg(theirs.map(i=>G.spent[i]))||0)}</b>${longest?` · longest think: <b>${secs(G.spent[longest])}</b> on ${Math.ceil(longest/2)}. ${esc(G.mv[longest-1].san)}`:''}</p>`+
+  $('clk').innerHTML=`<p>${esc(w.P)} average move: <b>${secs(avg(mine.map(i=>G.spent[i]))||0)}</b> · opponent: <b>${secs(avg(theirs.map(i=>G.spent[i]))||0)}</b>${longest?` · longest think: <b>${secs(G.spent[longest])}</b> on ${Math.ceil(longest/2)}. ${esc(G.mv[longest-1].san)}`:''}</p>`+
     `<div class="tbars">${mine.map(i=>`<i data-i="${i}" title="${esc(G.mv[i-1].san)}" style="height:${Math.max(4,G.spent[i]/mx*100)}%;background:${BIG.includes(G.cl[i])?CL[G.cl[i]][1]:press(G,i)?'#ff9f3a':'#4f7a63'}"></i>`).join('')}</div>`+
-    `<p class="how">${tp.length?`${tp.length} moves under time pressure, ${tpErr.length} of them mistakes or worse.`:'You never got into time trouble.'} Bars are your moves; red ones are mistakes.</p>`;
+    `<p class="how">${tp.length?`${tp.length} moves under time pressure, ${tpErr.length} of them mistakes or worse.`:`${esc(w.S)} never got into time trouble.`} Bars are ${esc(w.p)} moves; red ones are mistakes.</p>`;
 }
 let raf=0,pi=-1;
 function paint(i){pi=Math.max(pi,i);if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!G)return;summary();moveList();graph();if(pi>=cur-1&&!V&&!R){drawBoard();moveCard()}pi=-1})}
@@ -463,7 +468,7 @@ async function start(txt,demo,user){
   if(/chess\.com\/(game|live)/.test(txt)&&!/\d\.\s*[a-hNBRQKO]/.test(txt)){$('err').textContent="That's a link, not a PGN. In the chess.com app tap Share → PGN → Copy, and paste that.";return}
   const gm=parse(txt);
   if(!gm){$('err').textContent="Couldn't read that PGN. Make sure you copied the whole thing, including the moves.";return}
-  if(BT){BT.dead=true;BT=null;stopEngine();$('batchBtn').textContent='Analyze my last 20 games'}
+  if(BT){BT.dead=true;BT=null;stopEngine();$('batchBtn').textContent=`Analyze ${whoU().p} last 20 games`}
   TOK.dead=true;stopEngine();
   if(!demo)ls.set('cr_pgn',txt);ls.set('cr_depth',$('depth').value);
   await openP;bookify(gm);
@@ -531,14 +536,14 @@ async function renderDash(){
   const recs=(await DB.all()).filter(r=>r.meta&&r.meta.user===UN),solved=solvedSet();
   const open=recs.reduce((s,r)=>s+r.meta.pz.filter(p=>!solved.has(solvedKey(p))).length,0);
   const keys=new Set(recs.map(r=>r.k)),recent=GAMES.slice(0,20),todo=recent.filter(g=>!keys.has(g._k||(g._k=keyOf(g)))).length;
-  const g=GAMES[0],r=gres(g),lab={won:'You won',lost:'You lost',draw:'Draw'}[r];
+  const u=whoU(),g=GAMES[0],r=gres(g),lab={won:u.S+' won',lost:u.S+' lost',draw:'Draw'}[r];
   let leak='';const cats={};let errs=0;recs.forEach(x=>{errs+=x.meta.errs;Object.entries(x.meta.cats).forEach(([k,v])=>cats[k]=(cats[k]||0)+v)});
   const top=Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
-  if(top&&errs)leak=`<div class="dc hot"><small>Your biggest leak</small><b>${esc(CATS[top[0]]||top[0])}</b><p>${Math.round(top[1]/errs*100)}% of your mistakes, across ${recs.length} analyzed game${recs.length>1?'s':''}.</p></div>`;
-  else{const sc=a=>a.length?Math.round(a.reduce((s,x)=>s+(gres(x)==='won'?1:gres(x)==='draw'?.5:0),0)/a.length*100):0;const w=GAMES.filter(isW),b=GAMES.filter(x=>!isW(x));leak=`<div class="dc"><small>Your form</small><b>${sc(w)}% as White · ${sc(b)}% as Black</b><p>Score across ${GAMES.length} loaded games.</p></div>`}
-  d.innerHTML=`<div class="dc${r==='lost'?' hot':''}"><small>Last game · ${esc(g.time_class)}</small><b>${lab} vs ${esc(oppOf(g).username)}</b><p>${keys.has(g._k)?'Already analyzed.':'Not analyzed yet.'}</p><button class="go" data-a="last">Review it</button></div>`+
-    `<div class="dc"><small>Practice</small><b>${open?open+' mistake'+(open>1?'s':'')+' to fix':'No puzzles yet'}</b><p>${open?'Puzzles built from your own errors.':'Analyze games and your mistakes turn into puzzles.'}</p>${open?'<button class="go" data-a="pz">Start practising</button>':''}</div>`+
-    `<div class="dc"><small>Recent games</small><b>${todo?todo+' of your last '+recent.length+' not analyzed':'Last '+recent.length+' all analyzed'}</b><p>${todo?'Analyze them to see your patterns. Takes a few minutes.':'Your patterns are up to date.'}</p>${todo?'<button data-a="batch">Analyze them</button>':'<button data-a="ins">See my patterns</button>'}</div>`+leak;
+  if(top&&errs)leak=`<div class="dc hot"><small>${esc(u.P)} biggest leak</small><b>${esc(CATS[top[0]]||top[0])}</b><p>${Math.round(top[1]/errs*100)}% of ${esc(u.p)} mistakes, across ${recs.length} analyzed game${recs.length>1?'s':''}.</p></div>`;
+  else{const sc=a=>a.length?Math.round(a.reduce((s,x)=>s+(gres(x)==='won'?1:gres(x)==='draw'?.5:0),0)/a.length*100):0;const w=GAMES.filter(isW),b=GAMES.filter(x=>!isW(x));leak=`<div class="dc"><small>${esc(u.P)} form</small><b>${sc(w)}% as White · ${sc(b)}% as Black</b><p>Score across ${GAMES.length} loaded games.</p></div>`}
+  d.innerHTML=`<div class="dc${r==='lost'?' hot':''}"><small>Last game · ${esc(g.time_class)}</small><b>${esc(lab)} vs ${esc(oppOf(g).username)}</b><p>${keys.has(g._k)?'Already analyzed.':'Not analyzed yet.'}</p><button class="go" data-a="last">Review it</button></div>`+
+    `<div class="dc"><small>Practice</small><b>${open?open+' mistake'+(open>1?'s':'')+' to fix':'No puzzles yet'}</b><p>${open?(u.own?'Puzzles built from your own errors.':'Puzzles built from '+esc(u.p)+' errors.'):'Analyze games and '+esc(u.p)+' mistakes turn into puzzles.'}</p>${open?'<button class="go" data-a="pz">Start practising</button>':''}</div>`+
+    `<div class="dc"><small>Recent games</small><b>${todo?todo+' of '+esc(u.p)+' last '+recent.length+' not analyzed':'Last '+recent.length+' all analyzed'}</b><p>${todo?'Analyze them to see '+esc(u.p)+' patterns. Takes a few minutes.':esc(u.P)+' patterns are up to date.'}</p>${todo?'<button data-a="batch">Analyze them</button>':'<button data-a="ins">See patterns</button>'}</div>`+leak;
   d.hidden=false;
 }
 /* opponent autocomplete */
@@ -549,7 +554,7 @@ function suggest(){
   if(!q){hideSug();return}
   const m=new Map();for(const g of GAMES){const o=oppOf(g),k=o.username;if(k.toLowerCase().includes(q)){const e=m.get(k)||{n:0,w:0,r:o.rating};e.n++;if(gres(g)==='won')e.w++;m.set(k,e)}}
   SG=[...m].sort((a,b)=>(b[0].toLowerCase().startsWith(q)-a[0].toLowerCase().startsWith(q))||b[1].n-a[1].n).slice(0,8);SGi=SG.length?0:-1;
-  $('sugg').innerHTML=SG.length?SG.map(([k,e],j)=>{const x=k.toLowerCase().indexOf(q);return`<li role="option" data-u="${esc(k)}" class="${j===SGi?'on':''}"><span>${esc(k.slice(0,x))}<mark>${esc(k.slice(x,x+q.length))}</mark>${esc(k.slice(x+q.length))} <small>${esc(e.r)}</small></span><small>${e.n} game${e.n>1?'s':''} · ${e.w} won</small></li>`}).join(''):`<li class="none">No opponent containing “${esc(raw)}” in your loaded games${ARCH.length?'. Load more history to search further.':'.'}</li>`;
+  $('sugg').innerHTML=SG.length?SG.map(([k,e],j)=>{const x=k.toLowerCase().indexOf(q);return`<li role="option" data-u="${esc(k)}" class="${j===SGi?'on':''}"><span>${esc(k.slice(0,x))}<mark>${esc(k.slice(x,x+q.length))}</mark>${esc(k.slice(x+q.length))} <small>${esc(e.r)}</small></span><small>${e.n} game${e.n>1?'s':''} · ${e.w} won</small></li>`}).join(''):`<li class="none">No opponent containing “${esc(raw)}” in the loaded games${ARCH.length?'. Load more history to search further.':'.'}</li>`;
   $('sugg').hidden=false;$('oppQ').setAttribute('aria-expanded','true');
 }
 function pickSug(u){$('oppQ').value=u;F.exact=u;F.q=u.toLowerCase();hideSug();SHOW=40;renderGames()}
@@ -590,7 +595,7 @@ async function renderIns(){
   if(!GAMES.length&&!recs.length){el.hidden=true;return}
   el.dataset.on='1';if(!$('rev').hidden)return;el.hidden=false;
   $('insWho').textContent=ls.get('cr_user')||UN;
-  let h='';
+  let h='';const u=whoU();$('batchBtn').textContent=BT?'Stop':`Analyze ${u.p} last 20 games`;
   if(GAMES.length){
     const rs=GAMES.map(g=>({r:gres(g),w:isW(g),op:family(gOpen(g))})),n=rs.length,pct=(a,f)=>a.length?Math.round(a.filter(f).length/a.length*100):0;
     const sc=a=>a.length?Math.round(a.reduce((s,x)=>s+(x.r==='won'?1:x.r==='draw'?.5:0),0)/a.length*100):0;
@@ -598,7 +603,7 @@ async function renderIns(){
     h+=`<div class="tiles"><div class="tile"><b>${n}</b><span>games loaded</span></div><div class="tile"><b>${pct(rs,x=>x.r==='won')}%</b><span>won</span></div><div class="tile"><b>${sc(wh)}%</b><span>score as White</span></div><div class="tile"><b>${sc(bl)}%</b><span>score as Black</span></div></div>`;
     const by={};rs.forEach(x=>{if(!x.op)return;(by[x.op]=by[x.op]||[]).push(x)});
     const top=Object.entries(by).sort((a,b)=>b[1].length-a[1].length).slice(0,6);
-    if(top.length)h+=`<h3>Your openings</h3><div class="rows">${top.map(([k,a])=>{const w=pct(a,x=>x.r==='won'),d=pct(a,x=>x.r==='draw');return`<div class="br"><span>${esc(k)} <small>${a.length} game${a.length>1?'s':''} · ${sc(a)}% score</small></span>${bar([[w,'var(--go)'],[d,'#7c8a80'],[100-w-d,'var(--acc)']])}</div>`}).join('')}</div><p class="how">Green won, grey drawn, red lost.</p>`;
+    if(top.length)h+=`<h3>${esc(u.P)} openings</h3><div class="rows">${top.map(([k,a])=>{const w=pct(a,x=>x.r==='won'),d=pct(a,x=>x.r==='draw');return`<div class="br"><span>${esc(k)} <small>${a.length} game${a.length>1?'s':''} · ${sc(a)}% score</small></span>${bar([[w,'var(--go)'],[d,'#7c8a80'],[100-w-d,'var(--acc)']])}</div>`}).join('')}</div><p class="how">Green won, grey drawn, red lost.</p>`;
   }
   if(recs.length){
     const M=recs.map(r=>r.meta).sort((a,b)=>a.date-b.date),n=M.length,sum=f=>M.reduce((s,m)=>s+f(m),0);
@@ -610,34 +615,34 @@ async function renderIns(){
     if(accs.length>1){const w=300,H=60,mn=Math.min(...accs)-5,mx=Math.max(...accs)+5,p=accs.map((a,i)=>`${(i/(accs.length-1)*w).toFixed(1)},${(H-(a-mn)/(mx-mn)*H).toFixed(1)}`).join(' ');
       h+=`<p class="how">Accuracy, oldest to newest game</p><svg class="spark" viewBox="0 0 ${w} ${H}" preserveAspectRatio="none"><polyline points="${p}" fill="none" stroke="#3ccf7e" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>`}
     if(errs){const mx=Math.max(ph.o,ph.m,ph.e,1);
-      h+=`<h3>Where you go wrong</h3><div class="rows">${[['Opening','o'],['Middlegame','m'],['Endgame','e']].map(([l,k])=>`<div class="br"><span>${l} <small>${ph[k]} error${ph[k]===1?'':'s'}</small></span>${bar([[ph[k]/mx*100,'var(--acc)']])}</div>`).join('')}</div>`;
+      h+=`<h3>Where ${esc(u.s)} go${u.v} wrong</h3><div class="rows">${[['Opening','o'],['Middlegame','m'],['Endgame','e']].map(([l,k])=>`<div class="br"><span>${l} <small>${ph[k]} error${ph[k]===1?'':'s'}</small></span>${bar([[ph[k]/mx*100,'var(--acc)']])}</div>`).join('')}</div>`;
       const cs=Object.entries(cats).sort((a,b)=>b[1]-a[1]),cm=cs.length?cs[0][1]:1;
       h+=`<h3>What kind of errors</h3><div class="rows">${cs.map(([k,v])=>`<div class="br"><span>${esc(CATS[k]||k)} <small>${v}</small></span>${bar([[v/cm*100,'#ff9f3a']])}</div>`).join('')}</div>`;
-      const wk=cs[0];if(wk)h+=`<p class="tip"><b>Biggest leak:</b> ${esc((CATS[wk[0]]||wk[0]).toLowerCase())}, ${Math.round(wk[1]/errs*100)}% of your errors. ${ph.e>=ph.o&&ph.e>=ph.m?'Most of them happen in the endgame.':ph.o>=ph.m?'Most of them happen in the opening.':'Most of them happen in the middlegame.'}</p>`;
+      const wk=cs[0];if(wk)h+=`<p class="tip"><b>Biggest leak:</b> ${esc((CATS[wk[0]]||wk[0]).toLowerCase())}, ${Math.round(wk[1]/errs*100)}% of ${esc(u.p)} errors. ${ph.e>=ph.o&&ph.e>=ph.m?'Most of them happen in the endgame.':ph.o>=ph.m?'Most of them happen in the opening.':'Most of them happen in the middlegame.'}</p>`;
     }
-    h+=`<div class="acts"><button class="go" id="pzBtn"${open?'':' disabled'}>Practice my mistakes (${open})</button></div>`;
-  }else h+=`<p class="how">Analyze a few games to see your accuracy, where you make mistakes, and to practise them as puzzles.</p>`;
+    h+=`<div class="acts"><button class="go" id="pzBtn"${open?'':' disabled'}>Practice ${u.own?'my':esc(u.p)} mistakes (${open})</button></div>`;
+  }else h+=`<p class="how">Analyze a few games to see ${esc(u.p)} accuracy, where ${esc(u.s)} make${u.v} mistakes, and to practise them as puzzles.</p>`;
   $('insBody').innerHTML=h;if(!ALLV&&GAMES.length)renderDash();
 }
 async function batch(){
   const btn=$('batchBtn');
-  if(BT){BT.dead=true;BT=null;stopEngine();btn.textContent='Analyze my last 20 games';$('insMsg').textContent='Stopped.';return}
-  if(!GAMES.length){$('insMsg').textContent='Find your games first.';return}
+  if(BT){BT.dead=true;BT=null;stopEngine();btn.textContent=`Analyze ${whoU().p} last 20 games`;$('insMsg').textContent='Stopped.';return}
+  if(!GAMES.length){$('insMsg').textContent='Find games first.';return}
   const keys=new Set((await DB.all()).map(r=>r.k)),todo=[];
   await openP;
   for(const g of GAMES){if(todo.length>=20)break;const gm=parse(g.pgn);if(!gm||gm.mv.length<6||keys.has(gm.key))continue;gm.me=meOf(gm,UN);bookify(gm);todo.push(gm)}
-  if(!todo.length){$('insMsg').textContent='Your latest games are already analyzed.';return}
+  if(!todo.length){$('insMsg').textContent='The latest games are already analyzed.';return}
   const tok=BT={dead:false};btn.textContent='Stop';TOK.dead=true;
   let done=0,pos=0;const t0=Date.now(),total=todo.reduce((s,g)=>s+g.fens.length,0);
   for(const gm of todo){
     const ok=await analyzeGm(gm,PRE.q,tok,()=>{pos++;const el=(Date.now()-t0)/pos*(total-pos)/60000;$('insMsg').textContent=`Analyzing game ${done+1} of ${todo.length} · about ${el<1?'<1':Math.ceil(el)} min left. Keep this page open.`});
     if(!ok)return;await save(gm,'q');done++;renderIns();renderGames();
   }
-  BT=null;btn.textContent='Analyze my last 20 games';$('insMsg').textContent=`Done: ${done} games analyzed.`;
+  BT=null;btn.textContent=`Analyze ${whoU().p} last 20 games`;$('insMsg').textContent=`Done: ${done} games analyzed.`;
 }
 
 /* ---------- Claude-only AI ---------- */
-const ctx=()=>{const h=G.h;return`Game: ${h.White||'White'} (${h.WhiteElo||'?'}) vs ${h.Black||'Black'} (${h.BlackElo||'?'}), result ${h.Result||'?'}, opening ${G.opening||'?'}. The user played ${G.me==='w'?'White':'Black'}.`};
+const ctx=()=>{const h=G.h;return`Game: ${h.White||'White'} (${h.WhiteElo||'?'}) vs ${h.Black||'Black'} (${h.BlackElo||'?'}), result ${h.Result||'?'}, opening ${G.opening||'?'}. The player being reviewed is ${nameIn(G,G.me)} (${G.me==='w'?'White':'Black'})${who(nameIn(G,G.me)).own?', and that is the user':''}.`};
 async function explainAI(i){
   const box=$('ai'),btn=$('exBtn');if(!box||!sample)return;box.hidden=false;btn.disabled=true;box.textContent='Thinking…';
   const m=G.mv[i-1],b=G.bm[i-1],nb=G.bm[i],moves=G.mv.slice(0,i).map((x,k)=>(k%2===0?(k/2+1)+'. ':'')+x.san).join(' ');
@@ -656,7 +661,7 @@ Automatic analysis: ${explainMove(G,i).text}`;
 async function coach(){
   if(!sample)return;const btn=$('coachBtn'),box=$('coach');btn.disabled=true;box.textContent='Thinking…';
   const rows=G.mv.map((m,k)=>`${Math.ceil((k+1)/2)}${m.color==='w'?'.':'...'} ${m.san} [${m.color==='w'?'W':'B'}] eval ${fmt(G.ev[k+1])} ${G.cl[k+1]||''}${ERR.includes(G.cl[k+1])?' (best '+(G.bm[k]?.san||'')+')':''}${G.spent[k+1]!=null?' '+Math.round(G.spent[k+1])+'s':''}`).join('\n');
-  const prompt=`You are a direct, honest chess coach. Using only the engine-annotated game below, give the user (who played ${G.me==='w'?'White':'Black'}) a short review: one line on how the game went, then the 2–3 most important lessons tied to specific move numbers, then one concrete thing to practise. Plain text, under 180 words, no markdown headings. Don't invent variations beyond the best moves given.
+  const prompt=`You are a direct, honest chess coach. Using only the engine-annotated game below, give the player being reviewed (${G.me==='w'?'White':'Black'}) a short review, addressing them as "you" only if they are the user: one line on how the game went, then the 2–3 most important lessons tied to specific move numbers, then one concrete thing to practise. Plain text, under 180 words, no markdown headings. Don't invent variations beyond the best moves given.
 ${ctx()}
 Evals are from White's point of view; seconds are time spent.
 ${rows}`;
@@ -668,10 +673,15 @@ ${rows}`;
 /* ---------- wiring ---------- */
 $('user').value=ls.get('cr_user')||'';
 $('depth').value=ls.get('cr_depth')||'s';
+$('isMe').checked=!!$('user').value&&$('user').value.toLowerCase()===ME;
 $('pgn').value=ls.get('cr_pgn')||'';
 $('stars').innerHTML=STARS.map(([n,u])=>`<button class="chip" data-u="${esc(u)}">${esc(n)}</button>`).join('');
-$('stars').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('user').value=b.dataset.u;findGames()};
+$('stars').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('user').value=b.dataset.u;syncMe();findGames()};
 $('findBtn').onclick=findGames;
+const syncMe=()=>{const v=$('user').value.trim().toLowerCase();$('isMe').checked=!!v&&v===ME};
+$('user').addEventListener('input',syncMe);
+$('isMe').onchange=()=>{const v=$('user').value.trim().toLowerCase();if($('isMe').checked&&v)ME=v;else if(v===ME)ME='';ls.set('cr_me',ME);
+  if(G){G.ex=[];summary();moveCard()}if(GAMES.length){renderGames();renderIns()}};
 $('user').addEventListener('keydown',e=>{if(e.key==='Enter')findGames()});
 $('moreBtn').onclick=loadMore;
 $('oppQ').addEventListener('input',suggest);
