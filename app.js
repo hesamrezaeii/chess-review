@@ -566,23 +566,32 @@ async function loadMore(){
   catch(e){$('gstat').textContent="Couldn't load games from chess.com. Check your connection and try again."}
   btn.disabled=false;fillOpenings();await renderGames();renderIns();
 }
-let LA=null;
-async function loadAll(){
-  const b=$('allBtn');if(LA){LA.dead=true;return}
-  const tok=LA={dead:false};b.textContent='Stop loading';
-  while(ARCH.length&&!tok.dead){const url=ARCH.shift();$('gstat').textContent=`Loading history… ${GAMES.length} games so far, ${ARCH.length} months to go`;
-    try{const r=await fetch(url);if(!r.ok)throw 0;const j=await r.json();GAMES.push(...(j.games||[]).filter(g=>g.rules==='chess'&&g.pgn))}catch(e){ARCH.unshift(url);break}}
-  GAMES.sort((a,c)=>c.end_time-a.end_time);LA=null;b.textContent='Load entire history';fillOpenings();await renderGames();renderIns();
+let LA=null;const CAP=5000;
+function bgMsg(t){$('bgStat').textContent=t;$('bgStat').hidden=!t}
+async function loadAll(auto){
+  const b=$('allBtn');if(LA){if(!auto){LA.dead=true}return}
+  const tok=LA={dead:false,un:UN};b.textContent='Stop loading';let n=0;
+  while(ARCH.length&&!tok.dead&&UN===tok.un){
+    if(auto&&GAMES.length>=CAP)break;
+    const url=ARCH.shift(),msg=`Loading full history… ${GAMES.length} games so far, ${ARCH.length+1} month${ARCH.length?'s':''} to go`;bgMsg(msg);if(ALLV)$('gstat').textContent=msg;
+    try{const r=await fetch(url);if(!r.ok)throw 0;const j=await r.json();if(UN!==tok.un)return;GAMES.push(...(j.games||[]).filter(g=>g.rules==='chess'&&g.pgn))}catch(e){ARCH.unshift(url);break}
+    if(++n%4===0){GAMES.sort((a,c)=>c.end_time-a.end_time);fillOpenings();renderGames()}
+  }
+  if(UN!==tok.un)return;
+  GAMES.sort((a,c)=>c.end_time-a.end_time);LA=null;b.textContent='Load entire history';
+  bgMsg(ARCH.length?(GAMES.length>=CAP?`Loaded the latest ${GAMES.length} games. Older ones: See all games → Load entire history.`:'Loading paused. See all games → Load entire history to continue.'):`Full history loaded: ${GAMES.length} games.`);
+  fillOpenings();await renderGames();renderIns();
 }
 async function findGames(){
   const u=$('user').value.trim();if(!u){$('err').textContent='Type a chess.com username, or tap a player below.';return}
-  $('err').textContent='';ls.set('cr_user',u);UN=u.toLowerCase();GAMES=[];ARCH=[];ALLV=false;Object.assign(F,{q:'',exact:'',tc:'',res:'',col:'',open:'',end:'',rated:'',elo:'',an:'',sort:'new'});$('oppQ').value='';['fEnd','fRated','fElo','fAn'].forEach(id=>$(id).value='');$('fSort').value='new';SHOW=40;$('games').innerHTML='';$('gstat').textContent='Looking up '+u+'…';$('findBtn').disabled=true;
+  $('err').textContent='';ls.set('cr_user',u);UN=u.toLowerCase();GAMES=[];ARCH=[];ALLV=false;if(LA){LA.dead=true;LA=null}bgMsg('');Object.assign(F,{q:'',exact:'',tc:'',res:'',col:'',open:'',end:'',rated:'',elo:'',an:'',sort:'new'});$('oppQ').value='';['fEnd','fRated','fElo','fAn'].forEach(id=>$(id).value='');$('fSort').value='new';SHOW=40;$('games').innerHTML='';$('gstat').textContent='Looking up '+u+'…';$('findBtn').disabled=true;
   try{const r=await fetch('https://api.chess.com/pub/player/'+encodeURIComponent(UN)+'/games/archives');
     if(r.status===404){$('gstat').textContent='No chess.com player called '+u+'.';$('findBtn').disabled=false;return}
     if(!r.ok)throw new Error(r.status);
     ARCH=((await r.json()).archives||[]).slice().reverse();
     if(!ARCH.length){$('gstat').textContent=u+' has no games yet.';$('findBtn').disabled=false;return}
     await loadMore();
+    if(ARCH.length)loadAll(true);else bgMsg(`Full history loaded: ${GAMES.length} games.`);
   }catch(e){$('gstat').textContent="Couldn't reach chess.com from here. Inside Claude, username search is blocked: open hesamrezaeii.github.io/chess-review, or paste a PGN below."}
   $('findBtn').disabled=false;
 }
@@ -696,7 +705,7 @@ document.querySelectorAll('.seg').forEach(sg=>sg.onclick=e=>{const b=e.target.cl
 [['fOpen','open'],['fEnd','end'],['fRated','rated'],['fElo','elo'],['fAn','an'],['fSort','sort']].forEach(([id,k])=>$(id).onchange=()=>{F[k]=$(id).value;SHOW=40;renderGames()});
 $('fClear').onclick=()=>{Object.assign(F,{q:'',exact:'',tc:'',res:'',col:'',open:'',end:'',rated:'',elo:'',an:'',sort:'new'});$('oppQ').value='';['fOpen','fEnd','fRated','fElo','fAn'].forEach(id=>$(id).value='');$('fSort').value='new';SHOW=40;renderGames()};
 $('showMore').onclick=()=>{SHOW+=40;renderGames()};
-$('allBtn').onclick=loadAll;
+$('allBtn').onclick=()=>loadAll(false);
 $('allToggle').onclick=()=>{ALLV=!ALLV;SHOW=40;renderGames();if(ALLV)$('gHead').scrollIntoView({behavior:'smooth',block:'start'})};
 $('dash').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
   if(a==='last'){const g=GAMES[0];$('pgn').value=g.pgn;start(g.pgn)}
