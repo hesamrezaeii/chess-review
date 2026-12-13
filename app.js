@@ -48,9 +48,32 @@ const win=e=>{const cp=e.mate!=null?(e.mate>0?1:-1)*(10000-Math.abs(e.mate)*10):
 const fmt=e=>!e?'…':e.mate!=null&&Math.abs(e.mate)<1?'#':e.mate!=null?(e.mate>0?'M':'-M')+Math.abs(e.mate):(e.cp>0?'+':'')+(e.cp/100).toFixed(1);
 const accOf=l=>Math.max(0,Math.min(100,103.1668*Math.exp(-0.04354*l)-3.1669));
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
-const GRM=[[30,250],[40,450],[50,700],[60,1000],[70,1350],[75,1550],[80,1750],[85,2000],[90,2300],[95,2650],[98,2900],[100,3100]];
-function gameRating(acc,n,elo){if(acc==null||!n)return null;let r=GRM[0][1];for(let i=1;i<GRM.length;i++){const[a0,r0]=GRM[i-1],[a1,r1]=GRM[i];if(acc<=a1){r=r0+(Math.max(acc,a0)-a0)/(a1-a0)*(r1-r0);break}r=r1}
-  if(elo>0){const k=5;r=(n*r+k*elo)/(n+k)}return Math.round(r/10)*10}
+/* lichess-style game accuracy: (volatility-weighted mean + harmonic mean) / 2 */
+function gameAcc(gm,col){
+  const N=gm.fens.length-1;if(N<1)return null;
+  const wp=[];for(let i=0;i<=N;i++){if(!gm.ev[i])return null;wp.push(win(gm.ev[i]))}
+  const ws=Math.max(2,Math.min(8,Math.floor(N/10))),wins=[];
+  for(let k=0;k<ws-2;k++)wins.push(wp.slice(0,ws));
+  for(let k=0;k+ws<=wp.length;k++)wins.push(wp.slice(k,k+ws));
+  const sd=a=>{const m=a.reduce((x,y)=>x+y,0)/a.length;return Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/a.length)};
+  const W=wins.map(a=>Math.max(.5,Math.min(12,sd(a))));
+  const acc=[],wt=[];
+  for(let i=1;i<=N;i++){const m=gm.mv[i-1];if(m.color!==col)continue;
+    const a=col==='w'?wp[i-1]:100-wp[i-1],b=col==='w'?wp[i]:100-wp[i],d=Math.max(0,a-b);
+    acc.push(Math.max(0,Math.min(100,103.1668*Math.exp(-0.04354*d)-3.1669+1)));wt.push(W[i-1]??1)}
+  if(!acc.length)return null;
+  const wm=acc.reduce((s,a,k)=>s+a*wt[k],0)/wt.reduce((s,x)=>s+x,0),hm=acc.length/acc.reduce((s,a)=>s+1/Math.max(a,1),0);
+  return (wm+hm)/2;
+}
+/* game rating: anchored on the player's rating, moved by accuracy vs what is typical at that rating */
+const GRT=[[30,150],[40,300],[50,500],[60,750],[70,1050],[75,1300],[80,1600],[85,2000],[90,2450],[95,2850],[100,3100]];
+const lerp=(x,T,a,b)=>{if(x<=T[0][a])return T[0][b];for(let k=1;k<T.length;k++)if(x<=T[k][a]){const[p,q]=[T[k-1],T[k]];return p[b]+(x-p[a])/(q[a]-p[a])*(q[b]-p[b])}return T[T.length-1][b]};
+const accToR=a=>lerp(a,GRT,0,1),expAcc=r=>lerp(r,GRT,1,0);
+function gameRating(acc,n,elo){
+  if(acc==null||!n)return null;const ra=accToR(acc);
+  if(!(elo>0))return Math.round(ra/10)*10;
+  const w=n/(n+18),d=Math.max(-900,Math.min(900,ra-elo));
+  return Math.max(100,Math.round((elo+w*d)/10)*10)}
 const stmOf=fen=>fen.split(' ')[1]==='w'?1:-1;
 const uciOf=m=>m.from+m.to+(m.promotion||'');
 const tStr=s=>{if(s==null)return'';s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`:`${m}:${String(x).padStart(2,'0')}`};
@@ -202,8 +225,8 @@ function meta(gm){
   }
   const r=gm.h.Result,res=r==='1/2-1/2'?'draw':r==='1-0'?(me==='w'?'won':'lost'):r==='0-1'?(me==='b'?'won':'lost'):'?';
   const d=(gm.h.UTCDate||gm.h.Date||'').replace(/\./g,'-'),t=Date.parse(d+'T'+(gm.h.UTCTime||'12:00:00')+'Z');
-  const myElo=+(me==='w'?gm.h.WhiteElo:gm.h.BlackElo)||0,myN=accs[me].length;
-  return{gr:gameRating(avg(accs[me]),myN,myElo),elo:myElo,me,user:((me==='w'?gm.h.White:gm.h.Black)||'').toLowerCase(),vs:me==='w'?gm.h.Black:gm.h.White,date:isNaN(t)?Date.now():t,opening:gm.opening||'',acc:avg(accs[me]),oacc:avg(accs[me==='w'?'b':'w']),cnt,ph,tp,errs,cats,pz,res,plies:gm.mv.length};
+  const myElo=+(me==='w'?gm.h.WhiteElo:gm.h.BlackElo)||0,myN=accs[me].length,ga=gameAcc(gm,me)??avg(accs[me]),go=gameAcc(gm,me==='w'?'b':'w')??avg(accs[me==='w'?'b':'w']);
+  return{gr:gameRating(ga,myN,myElo),elo:myElo,me,user:((me==='w'?gm.h.White:gm.h.Black)||'').toLowerCase(),vs:me==='w'?gm.h.Black:gm.h.White,date:isNaN(t)?Date.now():t,opening:gm.opening||'',acc:ga,oacc:go,cnt,ph,tp,errs,cats,pz,res,plies:gm.mv.length};
 }
 async function save(gm,pre){gm.meta=meta(gm);await DB.put({k:gm.key,v:ENG,pre,ev:gm.ev,bm:gm.bm.map(b=>b?{u:b.uci,p:b.ucis,e2:b.e2}:null),meta:gm.meta,t:Date.now()})}
 function loadInto(gm,rec){
@@ -414,13 +437,13 @@ function graph(){
 function summary(){
   const K=Object.keys(CL),st={w:{a:[]},b:{a:[]}};K.forEach(k=>{st.w[k]=0;st.b[k]=0});
   for(let i=1;i<=G.mv.length;i++){const l=G.loss[i];if(l==null)continue;const s=st[G.mv[i-1].color];if(!G.book[i])s.a.push(accOf(l));if(s[G.cl[i]]!=null)s[G.cl[i]]++}
-  const acc=s=>s.a.length?avg(s.a):null;
+  const A={w:G.done?gameAcc(G,'w'):null,b:G.done?gameAcc(G,'b'):null};const acc=x=>{const c=x===st.w?'w':'b';return A[c]!=null?A[c]:x.a.length?avg(x.a):null};
   $('opn').innerHTML=(G.opening?`<b>${esc(G.opening)}</b>${G.eco?' · '+esc(G.eco):''}`:'')+(G.cached?`<span class="how"> · analyzed earlier (${{q:'Quick',s:'Standard',d:'Deep'}[G.cached]||''}) <button id="reBtn" class="mini">Re-analyze</button></span>`:'');
   const ring=c=>{const a=acc(st[c]),col=a==null?'#3b4a43':a>=85?'#3ccf7e':a>=70?'#9bd34a':a>=55?'#f5c518':'#ff5a5f',C=263.9,off=a==null?C:C*(1-a/100),h=G.h,name=h[c==='w'?'White':'Black']||(c==='w'?'White':'Black'),el=h[c==='w'?'WhiteElo':'BlackElo'];const gr=gameRating(a,st[c].a.length,+el||0);
     return`<div class="p2${c===G.me?' me':''}"><div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="trk"/><circle cx="50" cy="50" r="42" class="arc" stroke="${col}" stroke-dasharray="${C}" stroke-dashoffset="${G.done?C:off}" data-off="${off}"/></svg><b data-n="${a==null?'':a.toFixed(1)}" style="color:${col}">${a==null?'–':a.toFixed(1)}</b></div><div class="nm"><span class="pcI">${c==='w'?'♔':'♚'}</span> ${esc(name)}${who(name).own?'<span class="you">You</span>':''}</div><small>${el?'rated '+esc(el):''}</small><div class="grt"><b>${gr&&G.done?gr:'–'}</b><span>game rating</span></div></div>`};
   let h=`<div class="acc2">${ring('w')}<span class="vs">vs</span>${ring('b')}</div><div class="rt">`;
   for(const k of K){const a=st.w[k],b=st.b[k];h+=`<span class="n${a?'':' z'}">${a}</span><span class="m${a||b?'':' z'}"><i style="background:${CL[k][1]}">${CL[k][2]}</i>${CL[k][0]}</span><span class="n${b?'':' z'}">${b}</span>`}
-  $('sum').innerHTML=h+'</div><p class="how fn">Game rating is Ferzly’s estimate of the level each player played at in this game, based on accuracy and adjusted for game length. Chess.com uses its own formula, so expect some difference.</p>';if(G.done)requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('#sum .arc').forEach(a=>a.style.strokeDashoffset=a.dataset.off)));
+  $('sum').innerHTML=h+'</div><p class="how fn">Game rating starts from each player’s rating and moves up or down depending on how their accuracy compares with what’s typical at that rating; short games move it less. It’s Ferzly’s estimate: chess.com doesn’t publish its formula.</p>';if(G.done)requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('#sum .arc').forEach(a=>a.style.strokeDashoffset=a.dataset.off)));
   const km=[];for(let i=1;i<=G.mv.length;i++)if(G.mv[i-1].color===G.me&&['blunder','mistake','miss','brilliant','great'].includes(G.cl[i]))km.push(i);
   const bad=km.filter(i=>ERR.includes(G.cl[i])).sort((a,b)=>G.loss[b]-G.loss[a]).slice(0,6),good=km.filter(i=>!ERR.includes(G.cl[i]));
   const list=[...bad,...good].sort((a,b)=>a-b);
