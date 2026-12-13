@@ -406,11 +406,13 @@ function graph(){
 function summary(){
   const K=Object.keys(CL),st={w:{a:[]},b:{a:[]}};K.forEach(k=>{st.w[k]=0;st.b[k]=0});
   for(let i=1;i<=G.mv.length;i++){const l=G.loss[i];if(l==null)continue;const s=st[G.mv[i-1].color];if(!G.book[i])s.a.push(accOf(l));if(s[G.cl[i]]!=null)s[G.cl[i]]++}
-  const acc=s=>s.a.length?avg(s.a).toFixed(1):'–',nm=c=>esc(G.h[c==='w'?'White':'Black']||(c==='w'?'White':'Black'))+(c===G.me?' (you)':'');
+  const acc=s=>s.a.length?avg(s.a):null;
   $('opn').innerHTML=(G.opening?`<b>${esc(G.opening)}</b>${G.eco?' · '+esc(G.eco):''}`:'')+(G.cached?`<span class="how"> · analyzed earlier (${{q:'Quick',s:'Standard',d:'Deep'}[G.cached]||''}) <button id="reBtn" class="mini">Re-analyze</button></span>`:'');
-  let h=`<span></span><span class="h">${nm('w')}</span><span class="h">${nm('b')}</span><span>Accuracy</span><b data-n="${acc(st.w)}">${acc(st.w)}</b><b data-n="${acc(st.b)}">${acc(st.b)}</b>`;
-  for(const k of K)h+=`<span><span class="dot" style="background:${CL[k][1]}"></span>${PL[k]}</span><span>${st.w[k]}</span><span>${st.b[k]}</span>`;
-  $('sum').innerHTML=h;
+  const ring=c=>{const a=acc(st[c]),col=a==null?'#3b4a43':a>=85?'#3ccf7e':a>=70?'#9bd34a':a>=55?'#f5c518':'#ff5a5f',C=263.9,off=a==null?C:C*(1-a/100),h=G.h,name=h[c==='w'?'White':'Black']||(c==='w'?'White':'Black'),el=h[c==='w'?'WhiteElo':'BlackElo'];
+    return`<div class="p2${c===G.me?' me':''}"><div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" class="trk"/><circle cx="50" cy="50" r="42" class="arc" stroke="${col}" stroke-dasharray="${C}" stroke-dashoffset="${G.done?C:off}" data-off="${off}"/></svg><b data-n="${a==null?'':a.toFixed(1)}" style="color:${col}">${a==null?'–':a.toFixed(1)}</b></div><div class="nm"><span class="pcI">${c==='w'?'♔':'♚'}</span> ${esc(name)}${c===G.me?'<span class="you">You</span>':''}</div><small>${el?esc(el)+' · ':''}accuracy</small></div>`};
+  let h=`<div class="acc2">${ring('w')}<span class="vs">vs</span>${ring('b')}</div><div class="rt">`;
+  for(const k of K){const a=st.w[k],b=st.b[k];h+=`<span class="n${a?'':' z'}">${a}</span><span class="m${a||b?'':' z'}"><i style="background:${CL[k][1]}">${CL[k][2]}</i>${CL[k][0]}</span><span class="n${b?'':' z'}">${b}</span>`}
+  $('sum').innerHTML=h+'</div>';if(G.done)requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('#sum .arc').forEach(a=>a.style.strokeDashoffset=a.dataset.off)));
   const km=[];for(let i=1;i<=G.mv.length;i++)if(G.mv[i-1].color===G.me&&['blunder','mistake','miss','brilliant','great'].includes(G.cl[i]))km.push(i);
   const bad=km.filter(i=>ERR.includes(G.cl[i])).sort((a,b)=>G.loss[b]-G.loss[a]).slice(0,6),good=km.filter(i=>!ERR.includes(G.cl[i]));
   const list=[...bad,...good].sort((a,b)=>a-b);

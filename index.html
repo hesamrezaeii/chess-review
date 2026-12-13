@@ -198,9 +198,22 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 .why{background:var(--pan2);border-radius:12px;padding:10px 12px}
 .clk{color:var(--mut);font-size:15px}.clk.hot{color:#ff9f3a;font-weight:600}
 #ai{white-space:pre-wrap;border-left:3px solid var(--acc);padding-left:12px;margin-top:10px}
-.sum{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);gap:6px 14px;align-items:center;font-size:15px}
-.sum b{font:800 28px Sora,sans-serif;color:var(--go)}
-.sum .h{font-weight:600;color:var(--mut)}
+.acc2{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;text-align:center}
+.p2{display:grid;justify-items:center;gap:2px;padding:12px 6px;border-radius:16px}
+.p2.me{background:var(--pan2);box-shadow:inset 0 0 0 1px var(--line)}
+.ring{position:relative;width:min(118px,28vw);aspect-ratio:1;margin-bottom:6px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:9}.trk{stroke:#22332b}.arc{stroke-linecap:round;transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)}
+.ring b{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:800 clamp(20px,6vw,28px) Sora,sans-serif;letter-spacing:-.02em}
+.nm{font-weight:700;font-size:15px;line-height:1.25;overflow-wrap:anywhere}.pcI{color:var(--mut)}
+.p2 small{color:var(--mut);font-size:13px}
+.you{display:inline-block;background:var(--acc);color:#fff;border-radius:6px;font-size:11px;font-weight:800;padding:1px 6px;margin-left:6px;vertical-align:2px}
+.vs{color:var(--mut);font:700 14px Sora,sans-serif}
+.rt{display:grid;grid-template-columns:3em minmax(0,1fr) 3em;gap:4px 6px;margin-top:16px;align-items:center}
+.rt .n{font:700 18px Sora,sans-serif;text-align:center}
+.rt .m{display:flex;align-items:center;gap:10px;padding:6px 10px;border-radius:10px;background:var(--pan2);font-weight:600;font-size:15px}
+.rt .m i{flex:none;width:26px;height:26px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-style:normal;font-weight:800;font-size:12px}
+.rt .z{opacity:.35}
 #opn{margin:0 0 12px}#opn:empty{display:none}
 .mini{min-height:32px;padding:0 10px;font-size:14px}
 .dot2{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
@@ -210,7 +223,7 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 <div class="side">
   <div class="card gonly" id="prog" hidden><div id="ptxt">Loading engine…</div><div id="pbar"><div id="pfill"></div></div><button id="stopBtn">Stop</button></div>
   <div class="card" id="mv"></div>
-  <div class="card gonly"><p id="opn"></p><div class="sum" id="sum"></div></div>
+  <div class="card gonly"><p id="opn"></p><div id="sum"></div></div>
 
 <style>
 #gr{width:100%;height:120px;display:block;cursor:pointer;border-radius:8px}
