@@ -333,6 +333,38 @@ h3{margin:0 0 10px;font-size:17px}
 .avb{width:44px;height:44px;border-radius:50%;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font:800 18px Sora,sans-serif}.me-card .avb{width:52px;height:52px;font-size:22px}
 #starBtn.on{border-color:#f5c518;color:#f5c518}
 </style>
+<style>
+#stats{padding-block:20px 48px}#stats .wrap{display:grid;gap:16px}
+#stats h1{font-size:clamp(28px,5vw,42px);margin:0}#stats h1 span{color:var(--acc)}
+#stF{display:grid;gap:8px;background:rgba(11,18,16,.92);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:10px 0;border-bottom:1px solid var(--line)}
+#stF .seg{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}#stF .seg::-webkit-scrollbar{display:none}#stF .seg button{flex:none;min-height:36px;padding:0 12px;font-size:14px}
+#stCustom{display:flex;gap:8px;flex-wrap:wrap;align-items:center}#stCustom input{width:auto;min-height:40px}
+@media(min-width:760px){#stF{position:sticky;top:60px;z-index:10}}
+#stRangeL{margin:0;color:var(--mut);font-size:14px}
+.st-t{grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr))}.st-t .tile b{font-size:26px}.st-t .tile span{display:block}
+.st-t em{display:block;font-style:normal;font-size:12px;font-weight:600}.st-t em.up{color:#338ced}.st-t em.dn{color:#eb6263}.wdl i{font-style:normal}.wdl{color:var(--mut)}
+.st-c h3{margin-bottom:6px}.lg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mut);margin-bottom:6px}.lg i,.tt i,.dotc{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.cw{position:relative;touch-action:pan-y}.cw svg{display:block;overflow:visible}.ax{fill:#97a89f;font-size:11px;font-family:Figtree,sans-serif}
+.tt{position:absolute;top:0;pointer-events:none;background:var(--pan2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.5;box-shadow:0 10px 30px -10px #000;white-space:nowrap;z-index:5}
+.st-g{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.hm{display:grid;grid-template-columns:3em repeat(4,minmax(0,1fr));gap:3px;font-size:12px}.hh{text-align:center;color:var(--mut);line-height:1.2;padding-bottom:4px}.hd{color:var(--mut);align-self:center}
+.hc{min-height:44px;border-radius:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;border:1px solid var(--line)}.hc b{font-size:13px}.hc small{opacity:.8;font-size:11px}
+.stt{width:100%;border-collapse:collapse;font-size:14px}.stt th,.stt td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.stt th:first-child,.stt td:first-child{text-align:left}
+details.card summary{cursor:pointer;font-weight:600}
+</style>
+<section id="stats" hidden><div class="wrap">
+  <h1>Statistics for <span id="stWho"></span></h1>
+  <div id="stF">
+    <div class="seg" data-k="per"><button data-v="7">7 days</button><button data-v="30">30 days</button><button data-v="90">3 months</button><button data-v="180">6 months</button><button data-v="365">12 months</button><button data-v="ytd">This year</button><button data-v="all">All time</button><button data-v="custom">Custom</button></div>
+    <div id="stCustom" hidden><label class="how">From <input type="date" id="stFrom"></label><label class="how">To <input type="date" id="stTo"></label></div>
+    <div class="seg" data-k="tc"><button data-v="">All controls</button><button data-v="bullet">Bullet</button><button data-v="blitz">Blitz</button><button data-v="rapid">Rapid</button><button data-v="daily">Daily</button></div>
+    <div class="seg" data-k="col"><button data-v="">Both colours</button><button data-v="w">White</button><button data-v="b">Black</button><button data-v="" data-k2="x" hidden></button></div>
+    <div class="seg" data-k="rated"><button data-v="">Rated and casual</button><button data-v="1">Rated only</button></div>
+    <p id="stRangeL" role="status"></p>
+  </div>
+  <div id="stBody" style="display:grid;gap:16px"></div>
+</div></section>
+
 <section id="comm" hidden><div class="wrap"><h2>Community</h2><div id="commBody"></div></div></section>
 
 <style>
@@ -380,6 +412,6 @@ h3{margin:0 0 10px;font-size:17px}
 <footer style="border-top:1px solid var(--line);padding:20px 16px;text-align:center;color:var(--mut);font-size:13px">Ferzly is named after the <i>ferz</i>, the Persian ancestor of the chess queen and the king’s advisor. · Engine: Stockfish 19 (GPL v3) via stockfish.js · Openings: lichess chess-openings (CC0) · Not affiliated with chess.com</footer>
 <script src="chess.js?v=3"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=23"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

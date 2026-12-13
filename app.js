@@ -571,21 +571,22 @@ function go(i){if(!G)return;V=null;R=null;SEL=null;const n=Math.max(0,Math.min(G
 /* ---------- screens ---------- */
 let homeY=0;
 function showScreen(s){
-  const rev=s==='rev',was=!$('rev').hidden;
-  if(rev&&!was)homeY=scrollY;
-  $('hero').hidden=rev;$('inp').hidden=rev;$('ins').hidden=rev||!$('ins').dataset.on;$('rev').hidden=!rev;$('newBtn').hidden=!rev||!!PZ;if($('comm'))$('comm').hidden=rev||!SB;$('backBtn').hidden=!rev;
+  const rev=s==='rev',stt=s==='stats',away=rev||stt,was=!$('rev').hidden||!$('stats').hidden;
+  if(away&&!was)homeY=scrollY;
+  $('hero').hidden=away;$('inp').hidden=away;$('ins').hidden=away||!$('ins').dataset.on;$('feat').hidden=away;$('rev').hidden=!rev;$('stats').hidden=!stt;$('newBtn').hidden=!rev||!!PZ;if($('comm'))$('comm').hidden=away||!SB;$('backBtn').hidden=!away;
   $('rev').classList.toggle('pzm',!!PZ);
-  if(rev){scrollTo(0,0);if(location.hash!=='#review')try{history.pushState(null,'','#review')}catch(e){}}
+  if(away){scrollTo(0,0);if(!was&&!/^#(review|stats)$/.test(location.hash))try{history.pushState(null,'','#'+(rev?'review':'stats'))}catch(e){}}
   else{const y=homeY;requestAnimationFrame(()=>scrollTo(0,y));setTimeout(()=>scrollTo(0,y),80)}
 }
+
 function goHome(fromPop){
-  if($('rev').hidden)return;
+  if($('rev').hidden&&$('stats').hidden)return;
   TOK.dead=true;stopEngine();G=null;V=null;R=null;PZ=null;showScreen('home');renderIns();
-  if(!fromPop&&location.hash==='#review')try{history.back()}catch(e){}
+  if(!fromPop&&/^#(review|stats)$/.test(location.hash))try{history.back()}catch(e){}
 }
 try{history.scrollRestoration='manual'}catch(e){}
-addEventListener('popstate',()=>{if(location.hash!=='#review')goHome(true)});
-if(location.hash==='#review')try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+addEventListener('popstate',()=>{if(!/^#(review|stats)$/.test(location.hash))goHome(true)});
+if(/^#(review|stats)$/.test(location.hash))try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
 async function start(txt,demo,user,ply){
   $('err').textContent='';
   if(parseLink(txt)&&!/\d\.\s*[a-hNBRQKO]/.test(txt)){await openLink(txt,user||ls.get('cr_user')||'',ply);return}
@@ -666,6 +667,7 @@ async function renderDash(){
   else{const sc=a=>a.length?Math.round(a.reduce((s,x)=>s+(gres(x)==='won'?1:gres(x)==='draw'?.5:0),0)/a.length*100):0;const w=GAMES.filter(isW),b=GAMES.filter(x=>!isW(x));leak=`<div class="dc"><small>${esc(u.P)} form</small><b>${sc(w)}% as White · ${sc(b)}% as Black</b><p>Score across ${GAMES.length} loaded games.</p></div>`}
   d.innerHTML=`<div class="dc${r==='lost'?' hot':''}"><small>Last game · ${esc(g.time_class)}</small><b>${esc(lab)} vs ${esc(oppOf(g).username)}</b><p>${keys.has(g._k)?'Already analyzed.':'Not analyzed yet.'}</p><button class="go" data-a="last">Review it</button></div>`+
     `<div class="dc"><small>Practice</small><b>${open?open+' mistake'+(open>1?'s':'')+' to fix':'No puzzles yet'}</b><p>${open?(u.own?'Puzzles built from your own errors.':'Puzzles built from '+esc(u.p)+' errors.'):'Analyze games and '+esc(u.p)+' mistakes turn into puzzles.'}</p>${open?'<button class="go" data-a="pz">Start practising</button>':''}</div>`+
+    `<div class="dc"><small>Statistics</small><b>${GAMES.length} games${ARCH.length?' so far':''}</b><p>Rating, results and trends over time, with date filters.</p><button data-a="stats">Open statistics</button></div>`+
     `<div class="dc"><small>Recent games</small><b>${todo?todo+' of '+esc(u.p)+' last '+recent.length+' not analyzed':'Last '+recent.length+' all analyzed'}</b><p>${todo?'Analyze them to see '+esc(u.p)+' patterns. Takes a few minutes.':esc(u.P)+' patterns are up to date.'}</p>${todo?'<button data-a="batch">Analyze them</button>':'<button data-a="ins">See patterns</button>'}</div>`+leak;
   d.hidden=false;
 }
@@ -702,7 +704,7 @@ async function loadAll(auto){
   if(UN!==tok.un)return;
   GAMES.sort((a,c)=>c.end_time-a.end_time);LA=null;b.textContent='Load entire history';
   bgMsg(ARCH.length?(GAMES.length>=CAP?`Loaded the latest ${GAMES.length} games. Older ones: See all games → Load entire history.`:'Loading paused. See all games → Load entire history to continue.'):`Full history loaded: ${GAMES.length} games.`);
-  fillOpenings();await renderGames();renderIns();
+  fillOpenings();await renderGames();renderIns();if(!$('stats').hidden)renderStats();
 }
 async function findGames(){
   const u=$('user').value.trim();if(!u){$('err').textContent=PLAT==='cc'?'Type a chess.com username, or tap a player below.':'Type a lichess username.';return}
@@ -730,7 +732,7 @@ async function renderIns(){
   if(!GAMES.length&&!recs.length){el.hidden=true;return}
   el.dataset.on='1';if(!$('rev').hidden)return;el.hidden=false;
   $('insWho').textContent=ls.get('cr_user')||UN;
-  let h='';const u=whoU();$('batchBtn').textContent=BT?'Stop':`Analyze ${u.p} last 20 games`;
+  let h=`<div class="acts" style="margin-top:0"><button class="go" id="stOpen">Open full statistics</button></div>`;const u=whoU();$('batchBtn').textContent=BT?'Stop':`Analyze ${u.p} last 20 games`;
   if(GAMES.length){
     const rs=GAMES.map(g=>({r:gres(g),w:isW(g),op:famOf(g)})),n=rs.length,pct=(a,f)=>a.length?Math.round(a.filter(f).length/a.length*100):0;
     const sc=a=>a.length?Math.round(a.reduce((s,x)=>s+(x.r==='won'?1:x.r==='draw'?.5:0),0)/a.length*100):0;
@@ -1030,6 +1032,138 @@ $('starBtn').onclick=async()=>{if(!SB||!MEP||!UN)return;const name=ls.get('cr_us
   if(on)await SB.from('watched').delete().eq('user_id',MEP.id).eq('platform',PLAT).ilike('username',UN);else await SB.from('watched').insert({user_id:MEP.id,platform:PLAT,username:name});
   await renderComm();updStar()};
 
+
+/* ---------- statistics panel ---------- */
+const TCC={bullet:'#338ced',blitz:'#e76624',rapid:'#00a888',daily:'#d28e05'},WDL={won:'#338ced',draw:'#56625c',lost:'#eb6263'};
+const ST={per:'90',from:'',to:'',tc:'',col:'',rated:''};
+const DAY=86400000,MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtD=t=>{const d=new Date(t);return`${d.getDate()} ${MON[d.getMonth()]} ${d.getFullYear()}`};
+const isoDay=t=>{const d=new Date(t);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
+function stRange(){
+  const now=Date.now(),first=GAMES.length?Math.min(...GAMES.map(g=>g.end_time*1000)):now;
+  let a,b=now;
+  if(ST.per==='all')a=first;
+  else if(ST.per==='ytd'){const d=new Date();a=new Date(d.getFullYear(),0,1).getTime()}
+  else if(ST.per==='custom'){a=ST.from?new Date(ST.from+'T00:00:00').getTime():first;b=ST.to?new Date(ST.to+'T23:59:59').getTime():now}
+  else a=now-(+ST.per)*DAY;
+  return[Math.max(a,first-DAY),b];
+}
+function stGames(a,b){return GAMES.filter(g=>{const t=g.end_time*1000;if(t<a||t>b)return false;if(ST.tc&&g.time_class!==ST.tc)return false;if(ST.col&&(ST.col==='w')!==isW(g))return false;if(ST.rated&&!g.rated)return false;return true}).sort((x,y)=>x.end_time-y.end_time)}
+function buckets(a,b){
+  const span=b-a,unit=span<=45*DAY?'day':span<=200*DAY?'week':'month',out=[];
+  const start=new Date(a);start.setHours(0,0,0,0);
+  if(unit==='month')start.setDate(1);if(unit==='week'){const wd=(start.getDay()+6)%7;start.setDate(start.getDate()-wd)}
+  for(let d=new Date(start);d.getTime()<=b;){const s=d.getTime();if(unit==='day')d.setDate(d.getDate()+1);else if(unit==='week')d.setDate(d.getDate()+7);else d.setMonth(d.getMonth()+1);
+    const e=d.getTime(),ds=new Date(s);out.push({s,e,label:unit==='month'?`${MON[ds.getMonth()]} ${String(ds.getFullYear()).slice(2)}`:`${ds.getDate()} ${MON[ds.getMonth()]}`,games:[]})}
+  return{unit,list:out};
+}
+const sc=a=>a.length?a.reduce((s,g)=>s+(gres(g)==='won'?1:gres(g)==='draw'?.5:0),0)/a.length*100:null;
+const pctOf=(a,r)=>a.length?a.filter(g=>gres(g)===r).length/a.length*100:0;
+async function renderStats(){
+  if(!GAMES.length){$('stBody').innerHTML='<p class="how">Find a player’s games first.</p>';return}
+  const u=whoU();$('stWho').textContent=ls.get('cr_user')||UN;
+  document.querySelectorAll('#stF .seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===ST[b.parentElement.dataset.k]));
+  $('stCustom').hidden=ST.per!=='custom';
+  const[a,b]=stRange(),gs=stGames(a,b),len=b-a,prev=ST.per==='all'?[]:stGames(a-len,a-1);
+  const recs=new Map((await DB.all()).filter(r=>r.meta&&r.meta.user===UN).map(r=>[r.k,r.meta]));
+  const metaOf=g=>recs.get(g._k||(g._k=keyOf(g)));
+  $('stRangeL').textContent=`${fmtD(a)} – ${fmtD(b)} · ${gs.length} game${gs.length===1?'':'s'}${ARCH.length?' · older history still loading':''}`;
+  if(!gs.length){$('stBody').innerHTML=`<p class="how">No games in this period with these filters.</p>`;return}
+  const delta=(x,y,suf='',dp=0)=>y==null||x==null||!prev.length?'':`<em class="${x-y>=0?'up':'dn'}">${x-y>=0?'▲':'▼'} ${Math.abs(x-y).toFixed(dp)}${suf} vs previous period</em>`;
+  // rating per time class
+  const tcs=['bullet','blitz','rapid','daily'].filter(t=>gs.some(g=>g.time_class===t));
+  const mainTc=ST.tc||tcs.slice().sort((x,y)=>gs.filter(g=>g.time_class===y).length-gs.filter(g=>g.time_class===x).length)[0];
+  const rg=gs.filter(g=>g.time_class===mainTc),r0=rg.length?meIn(rg[0]).rating:null,r1=rg.length?meIn(rg[rg.length-1]).rating:null,peak=rg.length?Math.max(...rg.map(g=>meIn(g).rating)):null;
+  let streak=0,cur=0;for(const g of gs){if(gres(g)==='won'){cur++;streak=Math.max(streak,cur)}else cur=0}
+  const accs=gs.map(metaOf).filter(m=>m&&m.acc!=null),acc=accs.length?avg(accs.map(m=>m.acc)):null,grs=accs.map(m=>m.gr).filter(Boolean);
+  const oppAvg=avg(gs.map(g=>oppOf(g).rating)),days=Math.max(1,Math.round(len/DAY));
+  const S=sc(gs),SP=sc(prev);
+  let h=`<div class="tiles st-t">
+    <div class="tile"><b>${gs.length}</b><span>games ${delta(gs.length,prev.length?prev.length:null)}</span></div>
+    <div class="tile"><b>${S.toFixed(0)}%</b><span>score ${delta(S,SP,' pts')}</span></div>
+    <div class="tile"><b class="wdl"><i style="color:${WDL.won}">${pctOf(gs,'won').toFixed(0)}</i>/<i>${pctOf(gs,'draw').toFixed(0)}</i>/<i style="color:${WDL.lost}">${pctOf(gs,'lost').toFixed(0)}</i></b><span>% won / drawn / lost</span></div>
+    <div class="tile"><b>${r1??'–'}</b><span>${esc(mainTc||'')} rating ${r0!=null&&r1!=null?`<em class="${r1-r0>=0?'up':'dn'}">${r1-r0>=0?'▲':'▼'} ${Math.abs(r1-r0)} this period</em>`:''}</span></div>
+    <div class="tile"><b>${peak??'–'}</b><span>peak ${esc(mainTc||'')} rating</span></div>
+    <div class="tile"><b>${Math.round(oppAvg)}</b><span>average opponent</span></div>
+    <div class="tile"><b>${streak}</b><span>longest win streak</span></div>
+    <div class="tile"><b>${(gs.length/days).toFixed(1)}</b><span>games per day</span></div>
+    <div class="tile"><b>${acc!=null?acc.toFixed(1):'–'}</b><span>accuracy${accs.length?` (${accs.length} analyzed)`:' · analyze games to see'}</span></div>
+    <div class="tile"><b>${grs.length?Math.round(avg(grs)):'–'}</b><span>average game rating</span></div>
+  </div>`;
+  const B=buckets(a,b);for(const g of gs){const t=g.end_time*1000;const k=B.list.find(x=>t>=x.s&&t<x.e);if(k)k.games.push(g)}
+  const unitL={day:'daily',week:'weekly',month:'monthly'}[B.unit];
+  h+=`<div class="card st-c"><h3>Rating, ${unitL}</h3><div class="lg">${tcs.map(t=>`<span><i style="background:${TCC[t]}"></i>${t}</span>`).join('')}</div><div class="cw" id="cRating"></div></div>
+    <div class="card st-c"><h3>Games and results, ${unitL}</h3><div class="lg"><span><i style="background:${WDL.won}"></i>won</span><span><i style="background:${WDL.draw}"></i>drawn</span><span><i style="background:${WDL.lost}"></i>lost</span></div><div class="cw" id="cGames"></div></div>
+    <div class="card st-c"><h3>Score, ${unitL}</h3><p class="how">Points per game: a win is 1, a draw ½. The dashed line is 50%.</p><div class="cw" id="cScore"></div></div>
+    ${accs.length?`<div class="card st-c"><h3>Accuracy of analyzed games, ${unitL}</h3><div class="cw" id="cAcc"></div></div>`:''}`;
+  // breakdowns
+  const row=(label,arr,extra='')=>{const w=pctOf(arr,'won'),d=pctOf(arr,'draw');return`<div class="br"><span>${label} <small>${arr.length} game${arr.length===1?'':'s'} · ${sc(arr).toFixed(0)}% score${extra}</small></span>${bar([[w,WDL.won],[d,WDL.draw],[100-w-d,WDL.lost]])}</div>`};
+  const by=(f)=>{const m=new Map();for(const g of gs){const k=f(g);if(k==null||k==='')continue;if(!m.has(k))m.set(k,[]);m.get(k).push(g)}return m};
+  h+=`<div class="st-g">`;
+  h+=`<div class="card"><h3>By time control</h3><div class="rows">${tcs.map(t=>row(`<i class="dotc" style="background:${TCC[t]}"></i>${t}`,gs.filter(g=>g.time_class===t))).join('')}</div></div>`;
+  h+=`<div class="card"><h3>By colour</h3><div class="rows">${row('White',gs.filter(isW))}${row('Black',gs.filter(g=>!isW(g)))}</div></div>`;
+  const bands=[['Much weaker (−200 or more)',d=>d<=-200],['Weaker (−50 to −200)',d=>d>-200&&d<-50],['Similar (±50)',d=>Math.abs(d)<=50],['Stronger (+50 to +200)',d=>d>50&&d<200],['Much stronger (+200 or more)',d=>d>=200]];
+  h+=`<div class="card"><h3>Against opponent strength</h3><div class="rows">${bands.map(([l,f])=>{const arr=gs.filter(g=>f(oppOf(g).rating-meIn(g).rating));return arr.length?row(l,arr):''}).join('')}</div></div>`;
+  const op=[...by(g=>famOf(g))].sort((x,y)=>y[1].length-x[1].length).slice(0,8);
+  if(op.length)h+=`<div class="card"><h3>Openings</h3><div class="rows">${op.map(([k,arr])=>row(esc(k),arr)).join('')}</div></div>`;
+  const ends=(r)=>{const arr=gs.filter(g=>gres(g)===r),m=by(g=>gres(g)===r?ENDS[endOf(g)]:null);return[...m].sort((x,y)=>y[1].length-x[1].length).map(([k,v])=>`<div class="br"><span>${esc(k)} <small>${v.length} · ${(v.length/arr.length*100).toFixed(0)}%</small></span>${bar([[v.length/arr.length*100,WDL[r]]])}</div>`).join('')};
+  h+=`<div class="card"><h3>How ${esc(u.s)} win${u.v}</h3><div class="rows">${ends('won')||'<p class="how">No wins in this period.</p>'}</div><h3 style="margin-top:14px">How ${esc(u.s)} lose${u.v}</h3><div class="rows">${ends('lost')||'<p class="how">No losses in this period.</p>'}</div></div>`;
+  // when you play best: weekday x time block heatmap (diverging around 50%)
+  const blocks=['Night 0–6','Morning 6–12','Afternoon 12–18','Evening 18–24'],wds=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],cell=[...Array(7)].map(()=>[...Array(4)].map(()=>[]));
+  for(const g of gs){const d=new Date(g.end_time*1000);cell[(d.getDay()+6)%7][Math.floor(d.getHours()/6)].push(g)}
+  const heat=v=>{if(v==null)return'transparent';const t=Math.max(-1,Math.min(1,(v-50)/30));const mid=[86,98,92],hi=[51,140,237],lo=[235,98,99],c=t>=0?hi:lo,k=Math.abs(t);return`rgb(${Math.round(mid[0]+(c[0]-mid[0])*k)},${Math.round(mid[1]+(c[1]-mid[1])*k)},${Math.round(mid[2]+(c[2]-mid[2])*k)})`};
+  h+=`<div class="card"><h3>When ${esc(u.s)} play${u.v} best</h3><p class="how">Score by day and time of day (your device’s time zone). Blue is above 50%, red below; empty cells have no games.</p>
+    <div class="hm"><span></span>${blocks.map(x=>`<span class="hh">${x.split(' ')[0]}<br><small>${x.split(' ')[1]}</small></span>`).join('')}${wds.map((w,i)=>`<span class="hd">${w}</span>${cell[i].map(arr=>{const v=sc(arr);return`<span class="hc" style="background:${heat(v)}" title="${w}: ${arr.length} games${v!=null?', '+v.toFixed(0)+'% score':''}">${arr.length?`<b>${v.toFixed(0)}%</b><small>${arr.length}</small>`:''}</span>`}).join('')}`).join('')}</div></div>`;
+  const opp=[...by(g=>oppOf(g).username)].sort((x,y)=>y[1].length-x[1].length).slice(0,6);
+  h+=`<div class="card"><h3>Most played opponents</h3><div class="rows">${opp.map(([k,arr])=>row(esc(k),arr)).join('')}</div></div>`;
+  h+=`</div>`;
+  // table view
+  h+=`<details class="card"><summary>Show the ${unitL} numbers as a table</summary><div class="scroll"><table class="stt"><thead><tr><th>Period</th><th>Games</th><th>Won</th><th>Drawn</th><th>Lost</th><th>Score</th>${tcs.map(t=>`<th>${t} rating</th>`).join('')}</tr></thead><tbody>${B.list.filter(x=>x.games.length).map(x=>`<tr><td>${x.label}</td><td>${x.games.length}</td><td>${x.games.filter(g=>gres(g)==='won').length}</td><td>${x.games.filter(g=>gres(g)==='draw').length}</td><td>${x.games.filter(g=>gres(g)==='lost').length}</td><td>${sc(x.games).toFixed(0)}%</td>${tcs.map(t=>{const r=x.games.filter(g=>g.time_class===t);return`<td>${r.length?meIn(r[r.length-1]).rating:''}</td>`}).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+  $('stBody').innerHTML=h;
+  STD={B,tcs,metaOf};drawStats();
+}
+let STD=null;
+/* charts: SVG at container width, one y-axis each, crosshair + tooltip */
+function chartBox(id,H){const el=$(id);if(!el)return null;const W=Math.max(260,el.clientWidth);return{el,W,H,pl:42,pr:12,pt:10,pb:26}}
+function axis(c,min,max,ticks,fmtY,labels){
+  const{W,H,pl,pr,pt,pb}=c,iw=W-pl-pr,ih=H-pt-pb,y=v=>pt+ih-(v-min)/(max-min||1)*ih;let s='';
+  for(let k=0;k<=ticks;k++){const v=min+(max-min)*k/ticks,yy=y(v);s+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" stroke="#22332b"/><text x="${pl-6}" y="${yy+4}" text-anchor="end" class="ax">${fmtY(v)}</text>`}
+  const n=labels.length,step=Math.max(1,Math.ceil(n/Math.floor(iw/64)));
+  labels.forEach((l,i)=>{if(i%step)return;const x=pl+(n===1?iw/2:(i+.5)*iw/n);s+=`<text x="${x}" y="${H-8}" text-anchor="middle" class="ax">${l}</text>`});
+  return{s,y,iw,ih,x:i=>pl+(n===1?iw/2:(i+.5)*iw/n)};
+}
+function hover(c,n,tip){
+  const svg=c.el.querySelector('svg'),tt=c.el.querySelector('.tt'),cross=c.el.querySelector('.xh');
+  const at=e=>{const r=svg.getBoundingClientRect(),x=(e.clientX-r.left)*(c.W/r.width),i=Math.max(0,Math.min(n-1,Math.floor((x-c.pl)/((c.W-c.pl-c.pr)/n))));return i};
+  const show=e=>{const i=at(e),html=tip(i);if(!html){tt.hidden=true;cross.setAttribute('opacity',0);return}const cx=c.pl+(i+.5)*(c.W-c.pl-c.pr)/n;cross.setAttribute('x1',cx);cross.setAttribute('x2',cx);cross.setAttribute('opacity',1);
+    tt.innerHTML=html;tt.hidden=false;const r=svg.getBoundingClientRect(),px=cx*r.width/c.W;tt.style.left=Math.min(Math.max(0,px-tt.offsetWidth/2),r.width-tt.offsetWidth)+'px'};
+  svg.addEventListener('pointermove',show);svg.addEventListener('pointerdown',show);svg.addEventListener('pointerleave',()=>{tt.hidden=true;cross.setAttribute('opacity',0)});
+}
+const frame=(c,inner)=>`<svg viewBox="0 0 ${c.W} ${c.H}" width="100%" height="${c.H}" role="img">${inner}<line class="xh" y1="${c.pt}" y2="${c.H-c.pb}" stroke="#97a89f" stroke-dasharray="3 3" opacity="0"/></svg><div class="tt" hidden></div>`;
+function lineChart(id,series,labels,fmtY,opts={}){
+  const c=chartBox(id,opts.h||200);if(!c)return;const vals=series.flatMap(s=>s.v.filter(v=>v!=null));if(!vals.length){c.el.innerHTML='<p class="how">No data in this period.</p>';return}
+  let mn=opts.min??Math.min(...vals),mx=opts.max??Math.max(...vals);if(opts.min==null){const raw=((mx-mn)||40)*1.2/4,p10=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(k=>k*p10).find(k=>k>=raw);mn=Math.floor((mn-st*.3)/st)*st;mx=mn+st*Math.ceil((mx+st*.3-mn)/st)}
+  const A=axis(c,mn,mx,4,fmtY,labels);let g=A.s;
+  if(opts.ref!=null)g+=`<line x1="${c.pl}" x2="${c.W-c.pr}" y1="${A.y(opts.ref)}" y2="${A.y(opts.ref)}" stroke="#97a89f" stroke-dasharray="4 4"/>`;
+  for(const s of series){let d='',pts='';s.v.forEach((v,i)=>{if(v==null)return;const x=A.x(i),y=A.y(v);d+=(d&&s.v[i-1]!=null?'L':'M')+x.toFixed(1)+','+y.toFixed(1);pts+=`<circle cx="${x}" cy="${y}" r="${s.v.length>40?0:4}" fill="${s.c}" stroke="#121d19" stroke-width="2"/>`});
+    g+=`<path d="${d}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${pts}`}
+  c.el.innerHTML=frame(c,g);hover(c,labels.length,i=>{const rows=series.filter(s=>s.v[i]!=null).map(s=>`<div><i style="background:${s.c}"></i>${esc(s.n)}: <b>${fmtY(s.v[i])}</b></div>`);return rows.length?`<b>${labels[i]}</b>${rows.join('')}${opts.extra?opts.extra(i):''}`:''});
+}
+function drawStats(){
+  if(!STD||$('stats').hidden)return;const{B,tcs,metaOf}=STD,L=B.list.map(x=>x.label);
+  lineChart('cRating',tcs.map(t=>({n:t,c:TCC[t],v:B.list.map(x=>{const r=x.games.filter(g=>g.time_class===t);return r.length?meIn(r[r.length-1]).rating:null})})),L,v=>Math.round(v));
+  // stacked W/D/L bars
+  const c=chartBox('cGames',200);if(c){const mx=Math.max(1,...B.list.map(x=>x.games.length)),A=axis(c,0,Math.ceil(mx*1.1),4,v=>Math.round(v),L);let g=A.s;const bw=Math.max(2,Math.min(28,A.iw/B.list.length-4));
+    B.list.forEach((x,i)=>{let y0=A.y(0);for(const r of['won','draw','lost']){const n=x.games.filter(q=>gres(q)===r).length;if(!n)continue;const y1=A.y(x.games.filter(q=>['won','draw','lost'].indexOf(gres(q))<=['won','draw','lost'].indexOf(r)).length);g+=`<rect x="${A.x(i)-bw/2}" y="${y1}" width="${bw}" height="${Math.max(0,y0-y1-1.5)}" rx="${r==='lost'||y1===A.y(x.games.length)?Math.min(4,bw/3):0}" fill="${WDL[r]}"/>`;y0=y1}});
+    c.el.innerHTML=frame(c,g);hover(c,L.length,i=>{const x=B.list[i];return x.games.length?`<b>${L[i]}</b><div>${x.games.length} games</div><div><i style="background:${WDL.won}"></i>won ${x.games.filter(q=>gres(q)==='won').length}</div><div><i style="background:${WDL.draw}"></i>drawn ${x.games.filter(q=>gres(q)==='draw').length}</div><div><i style="background:${WDL.lost}"></i>lost ${x.games.filter(q=>gres(q)==='lost').length}</div>`:`<b>${L[i]}</b><div>No games</div>`})}
+  lineChart('cScore',[{n:'Score',c:'#338ced',v:B.list.map(x=>x.games.length?sc(x.games):null)}],L,v=>Math.round(v)+'%',{min:0,max:100,ref:50,extra:i=>`<div>${B.list[i].games.length} games</div>`});
+  if($('cAcc'))lineChart('cAcc',[{n:'Accuracy',c:'#00a888',v:B.list.map(x=>{const m=x.games.map(metaOf).filter(q=>q&&q.acc!=null);return m.length?avg(m.map(q=>q.acc)):null})}],L,v=>v.toFixed(0),{extra:i=>{const m=B.list[i].games.map(metaOf).filter(q=>q&&q.acc!=null);return`<div>${m.length} analyzed</div>`}});
+}
+function openStats(){showScreen('stats');renderStats()}
+$('stF').addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;ST[b.parentElement.dataset.k]=b.dataset.v;renderStats()});
+$('stFrom').onchange=$('stTo').onchange=()=>{ST.from=$('stFrom').value;ST.to=$('stTo').value;renderStats()};
+{const ro2=new ResizeObserver(()=>{clearTimeout(window._stR);window._stR=setTimeout(drawStats,120)});ro2.observe($('stBody'))}
+
 /* ---------- wiring ---------- */
 $('user').value=ls.get('cr_user')||'';
 $('depth').value=ls.get('cr_depth')||'s';
@@ -1062,7 +1196,8 @@ $('dash').onclick=e=>{const b=e.target.closest('button');if(!b)return;const a=b.
   if(a==='last'){const g=GAMES[0];$('pgn').value=g.pgn;start(g.pgn)}
   else if(a==='pz')startPuzzles();
   else if(a==='batch'){$('ins').scrollIntoView({behavior:'smooth'});if(!BT)batch()}
-  else if(a==='ins')$('ins').scrollIntoView({behavior:'smooth'})};
+  else if(a==='ins')$('ins').scrollIntoView({behavior:'smooth'});
+  else if(a==='stats')openStats()};
 {const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.2});document.querySelectorAll('.fc').forEach(el=>io.observe(el))}
 $('games').onclick=e=>{const b=e.target.closest('button');if(!b)return;const g=GAMES[+b.dataset.g];$('pgn').value=g.pgn;start(g.pgn)};
 $('goBtn').onclick=()=>start($('pgn').value,false,$('user').value.trim());
@@ -1094,7 +1229,7 @@ function flipBoard(){
 }
 $('fl').onclick=flipBoard;
 $('batchBtn').onclick=batch;
-$('insBody').onclick=e=>{if(e.target.id==='pzBtn')startPuzzles()};
+$('insBody').onclick=e=>{if(e.target.id==='pzBtn')startPuzzles();if(e.target.id==='stOpen')openStats()};
 document.addEventListener('keydown',e=>{if($('rev').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowLeft'){step(-1);e.preventDefault()}if(e.key==='ArrowRight'){step(1);e.preventDefault()}if(e.key==='f'||e.key==='F')flipBoard();});
 const ro=new ResizeObserver(()=>{if(G&&!$('rev').hidden)graph()});ro.observe($('gr'));
 if(window.claude&&claude.use)claude.use('sample').then(s=>{sample=s;if(G&&!R&&!V){moveCard();if(G.done)$('coachCard').hidden=false}}).catch(()=>{});
