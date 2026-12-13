@@ -610,9 +610,15 @@ $('clk').onclick=e=>{const b=e.target.closest('i[data-i]');if(b)go(+b.dataset.i)
 $('gr').onclick=e=>{if(!G)return;const r=$('gr').getBoundingClientRect();go(Math.round((e.clientX-r.left)/r.width*(G.fens.length-1)))};
 $('opn').onclick=e=>{if(e.target.id==='reBtn'&&G){G.ev=[];G.bm=[];G.cl=[];G.loss=[];G.ex=[];G.done=false;G.cached=null;summary();show();analyze()}};
 $('coachBtn').onclick=coach;
+function flipBoard(){
+  if($('rev').hidden)return;flip=!flip;sqFlip=null;SEL=null;
+  if(G&&!PZ)players();else{const t=$('plTop').innerHTML;$('plTop').innerHTML=$('plBot').innerHTML;$('plBot').innerHTML=t}
+  drawBoard();const b=$('fl');b.classList.remove('spin');b.offsetWidth;b.classList.add('spin');
+}
+$('fl').onclick=flipBoard;
 $('batchBtn').onclick=batch;
 $('insBody').onclick=e=>{if(e.target.id==='pzBtn')startPuzzles()};
-document.addEventListener('keydown',e=>{if($('rev').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowLeft'){step(-1);e.preventDefault()}if(e.key==='ArrowRight'){step(1);e.preventDefault()}});
+document.addEventListener('keydown',e=>{if($('rev').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowLeft'){step(-1);e.preventDefault()}if(e.key==='ArrowRight'){step(1);e.preventDefault()}if(e.key==='f'||e.key==='F')flipBoard();});
 const ro=new ResizeObserver(()=>{if(G&&!$('rev').hidden)graph()});ro.observe($('gr'));
 if(window.claude&&claude.use)claude.use('sample').then(s=>{sample=s;if(G&&!R&&!V){moveCard();if(G.done)$('coachCard').hidden=false}}).catch(()=>{});
 if(UN&&location.protocol==='https:'&&!/claude/.test(location.hostname))setTimeout(findGames,0);else renderIns();

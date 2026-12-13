@@ -171,7 +171,7 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 .l .co{color:var(--dk)}.d .co{color:var(--lt)}
 .bad{position:absolute;z-index:4;width:22px;height:22px;margin:-6px 0 0 -16px;border-radius:50%;color:#fff;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;border:2px solid #fff;animation:pop .35s both}
 #arw{position:absolute;inset:0;pointer-events:none;z-index:3}
-.nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
+.nav{display:flex;gap:8px;margin-top:10px}.nav button{flex:1}#fl{flex:0 0 56px;font-size:20px}#fl.spin{animation:spin .35s}@keyframes spin{from{transform:rotate(0)}to{transform:rotate(180deg)}}
 .line{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px}.line button{min-height:38px;padding:0 10px}.line button.on{background:var(--acc);color:#fff;border-color:var(--acc);animation:pop .25s}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .pzm .gonly{display:none!important}
@@ -181,7 +181,7 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
   <div class="pl" id="plTop"></div>
   <div class="bw"><div id="evb"><div id="evw"></div><span id="evt"></span></div><div id="bd"><div id="sqs"></div><div id="ov"></div><div id="pcl"></div><svg id="arw" viewBox="0 0 8 8"></svg></div></div>
   <div class="pl" id="plBot"></div>
-  <div class="nav gonly"><button id="b0" aria-label="Start">⏮</button><button id="bp" aria-label="Previous move">◀</button><button id="bn" aria-label="Next move">▶</button><button id="be" aria-label="End">⏭</button></div>
+  <div class="nav"><button id="b0" class="gonly" aria-label="Start">⏮</button><button id="bp" class="gonly" aria-label="Previous move">◀</button><button id="bn" class="gonly" aria-label="Next move">▶</button><button id="be" class="gonly" aria-label="End">⏭</button><button id="fl" aria-label="Flip board" title="Flip board (F)">⇅</button></div>
 </div>
 
 <style>
@@ -247,6 +247,6 @@ h3{margin:0 0 10px;font-size:17px}
 
 <footer style="border-top:1px solid var(--line);padding:20px 16px;text-align:center;color:var(--mut);font-size:13px">Blundr · Engine: Stockfish 19 (GPL v3) via stockfish.js · Openings: lichess chess-openings (CC0) · Not affiliated with chess.com</footer>
 <script src="chess.js?v=3"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
