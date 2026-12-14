@@ -1307,7 +1307,9 @@ $('gr').onclick=e=>{if(!G)return;const r=$('gr').getBoundingClientRect();go(Math
 $('opn').onclick=e=>{if(e.target.id==='reBtn'&&G){G.ev=[];G.bm=[];G.cl=[];G.loss=[];G.ex=[];G.done=false;G.cached=null;summary();show();analyze()}};
 $('coachBtn').onclick=coach;
 $('setBtn').onclick=()=>{$('setDlg').hidden=false};
-$('setDlg').onclick=e=>{const b=e.target.closest('button');if(e.target.id==='setDlg'||e.target.id==='setClose'){$('setDlg').hidden=true;return}if(!b)return;if(b.dataset.board)SET.board=b.dataset.board;if(b.dataset.pieces)SET.pieces=b.dataset.pieces;saveSet();if(G||R)drawBoard()};
+$('langs').innerHTML=Object.entries(FZ_LANGS).map(([k,v])=>`<button data-lang="${k}" translate="no" class="${k===FZ_LANG?'on':''}" lang="${k}">${v}</button>`).join('');$('langCur').textContent=FZ_LANGS[FZ_LANG];
+$('langFoot').onclick=()=>{$('setDlg').hidden=false;applySet&&0};
+$('setDlg').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.lang){if(b.dataset.lang!==FZ_LANG)setLang(b.dataset.lang);return}if(e.target.id==='setDlg'||e.target.id==='setClose'){$('setDlg').hidden=true;return}if(!b)return;if(b.dataset.board)SET.board=b.dataset.board;if(b.dataset.pieces)SET.pieces=b.dataset.pieces;saveSet();if(G||R)drawBoard()};
 $('sndT').onchange=()=>{SET.snd=$('sndT').checked;saveSet();if(SET.snd)snd('move')};
 $('shBtn').onclick=e=>{e.stopPropagation();$('shMenu').hidden=!$('shMenu').hidden;$('shMsg').textContent=''};
 $('shMenu').onclick=e=>{const b=e.target.closest('button');if(b)doShare(b.dataset.s)};

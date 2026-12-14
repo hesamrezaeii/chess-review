@@ -12,8 +12,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Ferzly">
 <link rel="stylesheet" href="pieces.css?v=2">
+<script src="i18n.js?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
+<script>if(FZ_LANG==='fa')document.write('<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">')</script>
 <style>
 :root{color-scheme:dark;--bg:#0b1210;--pan:#121d19;--pan2:#18271f;--ink:#eef3ee;--mut:#97a89f;--line:#253a31;--lt:#dfe6d6;--dk:#4f7a63;--acc:#ff5a5f;--go:#3ccf7e;--blue:#4d8df0;--bl:#ff5a5f;--mi:#ff9f3a;--in:#f5c518}
 *{box-sizing:border-box;min-width:0}
@@ -59,6 +61,17 @@ input.code{font:700 28px/1 Sora,monospace;letter-spacing:.4em;text-align:center;
 .spin{width:38px;height:38px;flex:none;border-radius:12px;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;animation:spin 1.6s cubic-bezier(.6,0,.4,1) infinite}
 @keyframes spin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(180deg) scale(.85)}100%{transform:rotate(360deg) scale(1)}}
 </style>
+<style>
+.langs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.langs button{min-height:46px;font-weight:700}.langs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+html[lang=fa] body,html[lang=fa] button,html[lang=fa] input,html[lang=fa] select,html[lang=fa] textarea{font-family:Vazirmatn,Figtree,system-ui,sans-serif}
+html[lang=fa] h1,html[lang=fa] h2,html[lang=fa] h3{font-family:Vazirmatn,Sora,sans-serif;letter-spacing:0}
+html[lang=fa] .eyebrow,html[lang=fa] .coach h4{letter-spacing:0;text-transform:none}
+[dir=rtl] .bwrap,[dir=rtl] #bd,[dir=rtl] .nav,[dir=rtl] #ml,[dir=rtl] .cw,[dir=rtl] svg,[dir=rtl] .line,[dir=rtl] .demo,[dir=rtl] .hm,[dir=rtl] .bar,[dir=rtl] #gr,[dir=rtl] input.code{direction:ltr}
+[dir=rtl] .pw input{padding-right:14px;padding-left:72px}[dir=rtl] .pwT{right:auto;left:6px}[dir=rtl] .xbtn{right:auto;left:10px}[dir=rtl] .ahd{padding-right:0;padding-left:30px}
+[dir=rtl] .coach>div{border-left:0;border-right:4px solid var(--acc)}[dir=rtl] .coach>div:nth-child(2){border-right-color:#e0a800}[dir=rtl] .coach .fx{border-right-color:var(--go)}
+[dir=rtl] .num{left:auto;right:14px}[dir=rtl] .wk li b::before{content:counter(w)'. '}
+[dir=rtl] input[type=email],[dir=rtl] #user{direction:ltr;text-align:right}
+</style>
 </head>
 <body class="ps-cb">
 
@@ -89,6 +102,7 @@ header button{white-space:nowrap}@media(max-width:520px){#newBtn{display:none}.l
 <div id="acctDlg" class="modal" hidden role="dialog" aria-modal="true" aria-label="Account"><div class="dlg adlg"><button id="acctClose" class="xbtn" aria-label="Close">✕</button><div id="acctBody"></div></div></div>
 <div id="setDlg" hidden role="dialog" aria-label="Settings"><div class="dlg">
   <div style="display:flex;justify-content:space-between;align-items:center"><h2>Settings</h2><button id="setClose" class="mini">Done</button></div>
+  <div><h3>Language</h3><div class="langs" id="langs"></div></div>
   <div><h3>Board</h3><div class="sw">
     <button data-board="green" aria-label="Green board"><i style="background:#dfe6d6"></i><i style="background:#4f7a63"></i></button>
     <button data-board="brown" aria-label="Brown board"><i style="background:#f0d9b5"></i><i style="background:#b58863"></i></button>
@@ -129,7 +143,7 @@ header button{white-space:nowrap}@media(max-width:520px){#newBtn{display:none}.l
 <section id="hero"><div class="wrap">
   <div>
     <p class="eyebrow">Your personal chess improvement platform</p>
-    <h1>Find out why you <em>lost</em>. Then stop losing that way.</h1>
+    <h1><em>Find out why you lost.</em> Then stop losing that way.</h1>
     <p>Enter your chess.com username. Ferzly reviews your latest game, shows the moves that cost you and what to play instead, and turns your mistakes into training.</p>
     <a href="#feat" id="featLink" class="flink">How it works ↓</a> <button id="instBtn" class="go" hidden>Install Ferzly</button><p id="iosTip" hidden>Install it: tap Share, then <b>Add to Home Screen</b>.</p>
   </div>
@@ -445,9 +459,11 @@ details.card summary{cursor:pointer;font-weight:600}
   <p class="also"><b>Also:</b> clock analysis · statistics and monthly trends · smart game search · lichess support · works offline, free, engine runs on your device</p>
 </div></section>
 
-<footer style="border-top:1px solid var(--line);padding:20px 16px;text-align:center;color:var(--mut);font-size:13px">Ferzly is named after the <i>ferz</i>, the Persian ancestor of the chess queen and the king’s advisor. · Engine: Stockfish 19 (GPL v3) via stockfish.js · Openings: lichess chess-openings (CC0) · Not affiliated with chess.com</footer>
+<footer style="border-top:1px solid var(--line);padding:20px 16px;text-align:center;color:var(--mut);font-size:13px">Ferzly is named after the <i>ferz</i>, the Persian ancestor of the chess queen and the king’s advisor. · Engine: Stockfish 19 (GPL v3) via stockfish.js · Openings: lichess chess-openings (CC0) · Not affiliated with chess.com<br><button id="langFoot" class="lnk" style="margin-top:10px">🌐 <span translate="no" id="langCur"></span></button></footer>
+<script>if(FZ_LANG!=='en')document.write('<script src="lang-'+FZ_LANG+'.js?v=2"><\/script>')</script>
+<script>FZ_i18n_start()</script>
 <script src="chess.js?v=3"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=29"></script>
+<script src="app.js?v=30"></script>
 </body>
 </html>
