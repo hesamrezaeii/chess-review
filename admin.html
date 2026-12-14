@@ -27,7 +27,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 8px;b
 <div class="top"><h1>Ferzly statistics <small id="upd"></small></h1><div class="seg" id="rng"><button data-d="1">Today</button><button data-d="7">7 days</button><button data-d="30" class="on">30 days</button><button data-d="90">90 days</button><button data-d="365">1 year</button></div></div>
 <div id="body"><p class="msg">Loading…</p></div>
 </div>
-<script src="supabase.js"></script><script src="config.js?v=2"></script>
+<script src="supabase.js"></script><script src="config.js?v=3"></script>
 <script>
 const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const SB=supabase.createClient(FZ_SUPA.url,FZ_SUPA.key);let D=30,DATA=null;
