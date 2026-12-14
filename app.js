@@ -2,6 +2,17 @@
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+/* anonymous usage analytics: live site only; off when the browser sends Do Not Track / Global Privacy Control */
+const TRK=(()=>{const live=/github\.io$/.test(location.hostname)||!!window.__fztrack,off=navigator.doNotTrack==='1'||window.doNotTrack==='1'||navigator.globalPrivacyControl===true||ls.get('fz_notrack')==='1';
+  if(!live||off||!window.FZ_SUPA)return()=>{};
+  const rid=n=>{let s='';const a=crypto.getRandomValues(new Uint8Array(n));for(const x of a)s+='abcdefghijklmnopqrstuvwxyz0123456789'[x%36];return s};
+  let vid=ls.get('fz_vid');if(!vid){vid=rid(12);ls.set('fz_vid',vid)}
+  let sid;try{sid=sessionStorage.getItem('fz_sid');if(!sid){sid=rid(10);sessionStorage.setItem('fz_sid',sid)}}catch(e){sid=rid(10)}
+  const mobile=matchMedia('(pointer:coarse)').matches;
+  return(name,o={})=>{try{fetch(FZ_SUPA.url+'/rest/v1/events',{method:'POST',keepalive:true,headers:{apikey:FZ_SUPA.key,'Content-Type':'application/json',Prefer:'return=minimal'},
+    body:JSON.stringify({vid,sid,name,lang:window.FZ_LANG||'en',plat:o.plat||null,ref:o.ref||null,mobile,props:o.props||null})}).catch(()=>{})}catch(e){}}})();
+try{if(!sessionStorage.getItem('fz_v')){sessionStorage.setItem('fz_v','1');let r='';try{const h=document.referrer?new URL(document.referrer).hostname:'';r=h&&h!==location.hostname?h.slice(0,80):''}catch(e){}TRK('visit',{ref:r,props:{installed:matchMedia('(display-mode: standalone)').matches}})}}catch(e){}
+if(window.FZ_GC&&/github\.io$/.test(location.hostname)&&navigator.doNotTrack!=='1'){const g=document.createElement('script');g.async=true;g.src='https://gc.zgo.at/count.js';g.dataset.goatcounter='https://'+FZ_GC+'.goatcounter.com/count';document.head.appendChild(g)}
 const GLY={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
 const CL={book:['Book','#a88865','≡'],brilliant:['Brilliant','#1baaa6','!!'],great:['Great','#5c8bb0','!'],best:['Best','#81b64c','★'],excellent:['Excellent','#96bc4b','✓'],good:['Good','#95af8a','✓'],inaccuracy:['Inaccuracy','#e0a800','?!'],mistake:['Mistake','#e58f2a','?'],miss:['Miss','#ee6b55','✕'],blunder:['Blunder','#ca3431','??']};
 const ERR=['inaccuracy','mistake','miss','blunder'],BIG=['mistake','miss','blunder'];
@@ -396,7 +407,7 @@ function evalX(fen){
 /* ---------- retry / puzzles ---------- */
 const solvedKey=r=>r.k0||hash(r.fen+r.best);
 function solvedSet(){try{return new Set(JSON.parse(ls.get('bz_solved')||'[]'))}catch(e){return new Set()}}
-function markSolved(r){const s=solvedSet();if(!s.has(solvedKey(r)))try{const L=JSON.parse(ls.get('fz_pzlog')||'[]');L.push(Date.now());ls.set('fz_pzlog',JSON.stringify(L.slice(-500)))}catch(e){}s.add(solvedKey(r));ls.set('bz_solved',JSON.stringify([...s].slice(-2000)))}
+function markSolved(r){const s=solvedSet();if(!s.has(solvedKey(r)))TRK('puzzle_solved',{props:{cl:r.cl||null}});if(!s.has(solvedKey(r)))try{const L=JSON.parse(ls.get('fz_pzlog')||'[]');L.push(Date.now());ls.set('fz_pzlog',JSON.stringify(L.slice(-500)))}catch(e){}s.add(solvedKey(r));ls.set('bz_solved',JSON.stringify([...s].slice(-2000)))}
 function buildLine(fen,pv){
   const c=new Chess(fen),out=[];if(!pv||!pv.length)return out;
   const mv0=c.move({from:pv[0].slice(0,2),to:pv[0].slice(2,4),promotion:pv[0][4]});if(!mv0)return out;out.push(pv[0]);let users=1;
@@ -447,7 +458,7 @@ async function startPuzzles(wk,max){
   if(wk&&WK[wk]){const f=list.filter(WK[wk].pz);if(f.length)list=f}
   if(!list.length){$('insMsg').textContent='No unsolved mistakes yet. Analyze more games first.';return}
   list.sort((a,b)=>b.loss-a.loss);
-  PZ={list:list.slice(0,max||60),k:0,wk};G=null;V=null;showScreen('rev');loadPuzzle();
+  PZ={list:list.slice(0,max||60),k:0,wk};TRK('practice_start',{props:{wk:wk||null,n:PZ.list.length}});G=null;V=null;showScreen('rev');loadPuzzle();
 }
 async function planStart(){const b=document.querySelector('#insBody [data-wk]');startPuzzles(b?b.dataset.wk:null,15)}
 function loadPuzzle(){
@@ -601,7 +612,7 @@ async function start(txt,demo,user,ply){
   G=gm;cur=0;ONBK=0;sqFlip=null;V=null;R=null;PZ=null;SEL=null;flip=G.me==='b';
   showScreen('rev');$('coachCard').hidden=true;$('coach').textContent='';
   const rec=await DB.get(gm.key);
-  if(rec&&rec.v===ENG){loadInto(G,rec);G.meta=rec.meta;players();summary();show();$('prog').hidden=true;if(sample)$('coachCard').hidden=false;countUp();if(ply)go(+ply);return}
+  if(rec&&rec.v===ENG){TRK('analyze',{props:{cached:true}});loadInto(G,rec);G.meta=rec.meta;players();summary();show();$('prog').hidden=true;if(sample)$('coachCard').hidden=false;countUp();if(ply)go(+ply);return}
   players();summary();show();if(ply)go(+ply);analyze();
 }
 async function analyze(){
@@ -615,6 +626,7 @@ async function analyze(){
     let k=worst(true,BIG),kind='mine';if(!k){k=worst(true,ERR);kind='small'}if(!k){k=worst(false,ERR);kind='opp'}
     if(k){ONBK=k;ONBT=kind;go(k)}}
   if(gm.mv.length>=6)save(gm,pk).then(()=>{if(UN)renderIns()});
+  TRK('analyze',{props:{depth:pk,first:!!ONBK||undefined,plies:gm.mv.length}});
 }
 
 /* ---------- chess.com games ---------- */
@@ -701,7 +713,7 @@ function histMsg(){const el=$('bgStat');if(LA){el.hidden=false;el.className='ldr
   el.innerHTML=ARCH.length?`<span>Showing the latest <b>${GAMES.length}</b> games.</span><button class="mini" data-h="all">Load all games</button>`:`<span>All <b>${GAMES.length}</b> games loaded.</span>`;
   if($('stLoad'))$('stLoad').innerHTML=ARCH.length||LA?el.innerHTML.replace(/class="mini"/,'class="mini"'):''}
 $('bgStat').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;if(b.dataset.h==='all')loadAll(false);else if(LA)LA.dead=true});
-async function loadAll(auto){
+async function loadAll(auto){if(!auto&&!LA)TRK('load_all',{props:{loaded:GAMES.length}});
   const b=$('allBtn');if(LA){if(!auto){LA.dead=true}return}
   const tok=LA={dead:false,un:UN};b.textContent='Stop loading';let n=0;histMsg();
   while(ARCH.length&&!tok.dead&&UN===tok.un){
@@ -726,7 +738,7 @@ async function findGames(){
     ARCH=((await r.json()).archives||[]).slice().reverse()}
     if(!ARCH.length){$('gstat').textContent=u+' has no games yet.';$('findBtn').disabled=false;return}
     await loadMore();
-    histMsg();
+    histMsg();TRK('search',{plat:PLAT,props:{games:GAMES.length,me:UN===ME,star:!!STARV}});
     if(firstRun&&GAMES.length){ls.set('fz_onb','1');const g=GAMES.slice().sort((a,b)=>b.end_time-a.end_time)[0];$('findBtn').disabled=false;updStar();ONB=true;start(g.pgn);return}
     updStar();
   }catch(e){$('gstat').textContent="Couldn't reach '+(PLAT==='cc'?'chess.com':'lichess')+' from here. Inside Claude, username search is blocked: open hesamrezaeii.github.io/chess-review, or paste a PGN below."}
@@ -808,7 +820,7 @@ async function batch(){
     const ok=await analyzeGm(gm,PRE.q,tok,()=>{pos++;const el=(Date.now()-t0)/pos*(total-pos)/60000;$('insMsg').textContent=`Analyzing game ${done+1} of ${todo.length} · about ${el<1?'<1':Math.ceil(el)} min left. Keep this page open.`});
     if(!ok)return;await save(gm,'q');done++;renderIns();renderGames();
   }
-  BT=null;renderIns();$('insMsg').textContent=`Done: ${done} games analyzed. Your profile is updated.`;
+  BT=null;renderIns();TRK('profile_built',{props:{games:done}});$('insMsg').textContent=`Done: ${done} games analyzed. Your profile is updated.`;
 }
 
 /* ---------- Claude-only AI ---------- */
@@ -903,7 +915,7 @@ async function shareImage(){
   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Ferzly'});return 'Shared.'}}catch(e){if(e&&e.name==='AbortError')return''}
   try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='ferzly-position.png';document.body.appendChild(a);a.click();a.remove();return 'Image downloaded.'}catch(e){return 'Your browser blocked the download.'}
 }
-async function doShare(kind){
+async function doShare(kind){TRK('share',{props:{kind}});
   const msg=$('shMsg');msg.textContent='';
   if(kind==='img'){msg.textContent=await shareImage();return}
   const url=await shareLink();
@@ -967,9 +979,11 @@ async function acctInit(){
   const{data}=await SB.auth.getSession();SESSION=data.session;await loadMe();
   if(/error_code=otp_expired|error=access_denied/.test(location.hash)){try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}openAcct();$('acctMsg').textContent='That link has expired or was already used. Send a new one.'}
 }
+let ADMIN=false;
 async function loadMe(){
   MEP=null;
-  if(SESSION){const{data}=await SB.from('profiles').select('*').eq('id',SESSION.user.id).maybeSingle();MEP=data;
+  ADMIN=false;if(SESSION){const{data}=await SB.from('profiles').select('*').eq('id',SESSION.user.id).maybeSingle();MEP=data;
+    try{const a=await SB.from('admins').select('user_id').eq('user_id',SESSION.user.id).maybeSingle();ADMIN=!!(a&&a.data)}catch(e){}
     if(MEP&&MEP.chesscom){ME=MEP.chesscom.toLowerCase();ls.set('cr_me',ME);syncMe()}}
   acctBtnUI();renderComm();updStar();
   if(SESSION&&!MEP&&AMODE!=='newpw')openAcct();
@@ -1017,7 +1031,7 @@ function renderAcct(){
       <label>chess.com username<input id="pfC" maxlength="40" value="${esc(p.chesscom||'')}" autocapitalize="off" spellcheck="false"></label>
       <label>lichess username<input id="pfL" maxlength="40" value="${esc(p.lichess||'')}" autocapitalize="off" spellcheck="false"></label>
       <label>Bio<textarea id="pfB" maxlength="160" rows="2">${esc(p.bio||'')}</textarea></label>
-      <div class="acts"><button class="go" type="submit">Save profile</button>${hasPw||ls.get('fz_nopw_'+SESSION.user.id)?`<button type="button" id="chPw">${hasPw?'Change password':'Add a password'}</button>`:''}${p.chesscom||p.lichess?'<button type="button" id="myGames">Open my games</button>':''}<button type="button" id="signOut">Sign out</button></div>
+      <div class="acts"><button class="go" type="submit">Save profile</button>${hasPw||ls.get('fz_nopw_'+SESSION.user.id)?`<button type="button" id="chPw">${hasPw?'Change password':'Add a password'}</button>`:''}${p.chesscom||p.lichess?'<button type="button" id="myGames">Open my games</button>':''}${ADMIN?'<a class="btn" href="admin.html">Ferzly statistics</a>':''}<button type="button" id="signOut">Sign out</button></div>
     </form><p id="acctMsg" class="how" role="status"></p>`;
 }
 $('acctBody').addEventListener('submit',async e=>{
@@ -1030,12 +1044,12 @@ $('acctBody').addEventListener('submit',async e=>{
     await sendCode('login');setTimeout(()=>$('codeI')&&$('codeI').focus(),50);return}
   if(e.target.id==='pwF'){const pw=$('loginP').value;if(!pw){setMsg('Enter your password.',true);return}abusy(true,'Signing in…');
     const{error}=await SB.auth.signInWithPassword({email:AS.email,password:pw});abusy(false);
-    if(error){setMsg(errTxt(error.message),true);$('loginP').select();return}remember(pw);ls.set('fz_pwfor',AS.email);done('Signed in');return}
+    if(error){setMsg(errTxt(error.message),true);$('loginP').select();return}TRK('signin',{props:{via:'password'}});remember(pw);ls.set('fz_pwfor',AS.email);done('Signed in');return}
   if(e.target.id==='codeF'){const c=$('codeI').value.replace(/\D/g,'');if(c.length<6){setMsg('Enter the 6-digit code from the email.',true);return}
     if(AS.why==='reset')AMODE='newpw';abusy(true,'Checking…');
     const{error}=await SB.auth.verifyOtp({email:AS.email,token:c,type:'email'});abusy(false);
     if(error){AMODE='';setMsg(errTxt(error.message),true);$('codeI').select();return}
-    SESSION=(await SB.auth.getSession()).data.session||SESSION;AS.step='email';clearInterval(AS.tick);
+    SESSION=(await SB.auth.getSession()).data.session||SESSION;AS.step='email';clearInterval(AS.tick);TRK(AS.why==='reset'?'signin':(SESSION&&SESSION.user&&Date.now()-Date.parse(SESSION.user.created_at)<600000?'signup':'signin'),{props:{via:'code'}});
     if(AS.why==='reset'){renderAcct();setTimeout(()=>$('npw')&&$('npw').focus(),50);return}
     await loadMe();done('Signed in');return}
   if(e.target.id==='newpwF'){const pw=$('npw').value,m=$('pwMsg')?'pwMsg':'acctMsg';if(pw.length<8){$(m).textContent='Use at least 8 characters.';return}$(m).textContent='Saving…';const{error}=await SB.auth.updateUser({password:pw,data:{has_pw:true}});
@@ -1250,7 +1264,7 @@ function drawStats(){
   lineChart('cScore',[{n:'Score',c:'#338ced',v:B.list.map(x=>x.games.length?sc(x.games):null)}],L,v=>Math.round(v)+'%',{min:0,max:100,ref:50,extra:i=>`<div>${B.list[i].games.length} games</div>`});
   if($('cAcc'))lineChart('cAcc',[{n:'Accuracy',c:'#00a888',v:B.list.map(x=>{const m=x.games.map(metaOf).filter(q=>q&&q.acc!=null);return m.length?avg(m.map(q=>q.acc)):null})}],L,v=>v.toFixed(0),{extra:i=>{const m=B.list[i].games.map(metaOf).filter(q=>q&&q.acc!=null);return`<div>${m.length} analyzed</div>`}});
 }
-function openStats(){showScreen('stats');renderStats()}
+function openStats(){showScreen('stats');renderStats();TRK('stats_open')}
 $('stLoad').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;if(b.dataset.h==='all')loadAll(false);else if(LA)LA.dead=true});
 $('stF').addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;ST[b.parentElement.dataset.k]=b.dataset.v;renderStats()});
 $('stFrom').onchange=$('stTo').onchange=()=>{ST.from=$('stFrom').value;ST.to=$('stTo').value;renderStats()};
@@ -1309,7 +1323,7 @@ $('coachBtn').onclick=coach;
 $('setBtn').onclick=()=>{$('setDlg').hidden=false};
 $('langs').innerHTML=Object.entries(FZ_LANGS).map(([k,v])=>`<button data-lang="${k}" translate="no" class="${k===FZ_LANG?'on':''}" lang="${k}">${v}</button>`).join('');$('langCur').textContent=FZ_LANGS[FZ_LANG];
 $('langFoot').onclick=()=>{$('setDlg').hidden=false;applySet&&0};
-$('setDlg').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.lang){if(b.dataset.lang!==FZ_LANG)setLang(b.dataset.lang);return}if(e.target.id==='setDlg'||e.target.id==='setClose'){$('setDlg').hidden=true;return}if(!b)return;if(b.dataset.board)SET.board=b.dataset.board;if(b.dataset.pieces)SET.pieces=b.dataset.pieces;saveSet();if(G||R)drawBoard()};
+$('setDlg').onclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.lang){if(b.dataset.lang!==FZ_LANG){TRK('lang',{props:{from:FZ_LANG,to:b.dataset.lang}});setTimeout(()=>setLang(b.dataset.lang),150)}return}if(e.target.id==='setDlg'||e.target.id==='setClose'){$('setDlg').hidden=true;return}if(!b)return;if(b.dataset.board)SET.board=b.dataset.board;if(b.dataset.pieces)SET.pieces=b.dataset.pieces;saveSet();if(G||R)drawBoard()};
 $('sndT').onchange=()=>{SET.snd=$('sndT').checked;saveSet();if(SET.snd)snd('move')};
 $('shBtn').onclick=e=>{e.stopPropagation();$('shMenu').hidden=!$('shMenu').hidden;$('shMsg').textContent=''};
 $('shMenu').onclick=e=>{const b=e.target.closest('button');if(b)doShare(b.dataset.s)};

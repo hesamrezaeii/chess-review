@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Ferzly · Statistics</title>
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Sora:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1210;--pan:#121d19;--pan2:#18271f;--ink:#eef3ee;--mut:#97a89f;--line:#253a31;--acc:#ff5a5f;--go:#3ccf7e;--blue:#338ced}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 60px;display:grid;gap:16px}
+h1{font:800 28px Sora,sans-serif;margin:0}h1 small{color:var(--mut);font:600 14px Figtree,system-ui,sans-serif}h2{font:800 17px Sora,sans-serif;margin:0 0 10px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button,a.btn{background:var(--pan);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:8px 14px;font:700 14px Figtree,system-ui,sans-serif;cursor:pointer;text-decoration:none}.seg button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:16px}
+.tiles{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.tile{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:14px}.tile b{display:block;font:800 28px Sora,sans-serif}.tile span{color:var(--mut);font-size:13px}
+.grid2{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;margin:8px 0}.row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row small{color:var(--mut)}
+.bar{grid-column:1/-1;height:10px;background:var(--pan2);border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--blue);border-radius:6px}
+.lg{display:flex;gap:14px;font-size:13px;color:var(--mut);margin-bottom:6px;flex-wrap:wrap}.lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.cw{position:relative}.tt{position:absolute;top:0;pointer-events:none;background:var(--pan2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;white-space:nowrap}
+.ax{fill:#97a89f;font-size:11px;font-family:Figtree}
+.msg{color:var(--mut)}.how{color:var(--mut);font-size:14px;margin:0}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}
+</style></head><body><div class="wrap">
+<div class="top"><h1>Ferzly statistics <small id="upd"></small></h1><div class="seg" id="rng"><button data-d="1">Today</button><button data-d="7">7 days</button><button data-d="30" class="on">30 days</button><button data-d="90">90 days</button><button data-d="365">1 year</button></div></div>
+<div id="body"><p class="msg">Loading…</p></div>
+</div>
+<script src="supabase.js"></script><script src="config.js?v=2"></script>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const SB=supabase.createClient(FZ_SUPA.url,FZ_SUPA.key);let D=30,DATA=null;
+const pct=(a,b)=>b?Math.round(a/b*100)+'%':'–';
+async function load(){
+  const{data:{session}}=await SB.auth.getSession();
+  if(!session){$('body').innerHTML='<div class="card"><p>Sign in to Ferzly with your admin account first, then come back to this page.</p><a class="btn" href="./">Open Ferzly</a></div>';return}
+  const{data,error}=await SB.rpc('fz_stats',{n_days:D});
+  if(error){$('body').innerHTML=`<div class="card"><p>${/not allowed/.test(error.message)?'This account is not an admin.':'Could not load: '+esc(error.message)}</p></div>`;return}
+  DATA=data;render();$('upd').textContent='updated '+new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+}
+function render(){
+  const d=DATA,t=d.totals,f=d.funnel,r=d.retention,v=f[0].n||0;
+  let h=`<div class="tiles">
+   <div class="tile"><b>${t.visitors}</b><span>visitors (${t.new_visitors} new)</span></div>
+   <div class="tile"><b>${t.sessions}</b><span>visits</span></div>
+   <div class="tile"><b>${t.searches}</b><span>player searches</span></div>
+   <div class="tile"><b>${t.analyses}</b><span>games reviewed</span></div>
+   <div class="tile"><b>${t.profiles}</b><span>profiles built</span></div>
+   <div class="tile"><b>${t.puzzles}</b><span>puzzles solved</span></div>
+   <div class="tile"><b>${t.signups}</b><span>new accounts</span></div>
+   <div class="tile"><b>${t.mobile_share==null?'–':t.mobile_share+'%'}</b><span>visitors on phones</span></div></div>`;
+  h+=`<div class="card"><h2>Per day</h2><div class="lg"><span><i style="background:#338ced"></i>visitors</span><span><i style="background:#e76624"></i>games reviewed</span><span><i style="background:#00a888"></i>puzzles solved</span></div><div class="cw" id="ch"></div></div>`;
+  h+=`<div class="grid2"><div class="card"><h2>Funnel</h2><p class="how">Share of visitors who reached each step in this period.</p>${f.map(s=>`<div class="row"><span>${esc(s.step)}</span><small>${s.n} · ${pct(s.n,v)}</small><div class="bar"><i style="width:${v?s.n/v*100:0}%"></i></div></div>`).join('')}</div>
+   <div class="card"><h2>Coming back</h2><div class="tiles"><div class="tile"><b>${pct(r.d1_back,r.d1_cohort)}</b><span>back the next day (${r.d1_back} of ${r.d1_cohort})</span></div><div class="tile"><b>${pct(r.d7_back,r.d7_cohort)}</b><span>back after 7+ days (${r.d7_back} of ${r.d7_cohort})</span></div></div><p class="how" style="margin-top:10px">Counts new visitors from this period. Day-7 needs visitors who first came at least a week ago, so it fills in over time.</p></div></div>`;
+  const list=(title,a,lab)=>`<div class="card"><h2>${title}</h2>${a.length?a.map(x=>{const m=Math.max(...a.map(y=>y.n));return`<div class="row"><span>${esc(lab?lab(x.k):x.k)}</span><small>${x.n}</small><div class="bar"><i style="width:${x.n/m*100}%"></i></div></div>`}).join(''):'<p class="how">No data yet.</p>'}</div>`;
+  const LN={en:'English',nl:'Nederlands',tr:'Türkçe',fa:'فارسی'};
+  h+=`<div class="grid2">${list('Languages (visitors)',d.langs,k=>LN[k]||k)}${list('Searches by site',d.plats,k=>({cc:'chess.com',li:'lichess'}[k]||k))}${list('Where visitors came from',d.refs)}</div>`;
+  h+=`<details class="card"><summary>Daily numbers as a table</summary><table><tr><th>Day</th><th>Visitors</th><th>New</th><th>Searches</th><th>Reviews</th><th>Puzzles</th></tr>${d.daily.slice().reverse().map(x=>`<tr><td>${x.dy}</td><td>${x.visitors}</td><td>${x.new_visitors}</td><td>${x.searches}</td><td>${x.analyses}</td><td>${x.puzzles}</td></tr>`).join('')}</table></details>`;
+  if(window.FZ_GC)h+=`<a class="btn" href="https://${esc(FZ_GC)}.goatcounter.com" target="_blank" rel="noopener">Open GoatCounter (page views and traffic sources) ↗</a>`;
+  $('body').innerHTML=h;chart();
+}
+function chart(){
+  const el=$('ch'),dl=DATA.daily,W=Math.max(300,el.clientWidth),H=220,pl=34,pr=10,pt=10,pb=26,iw=W-pl-pr,ih=H-pt-pb,n=dl.length;
+  const S=[['visitors','#338ced'],['analyses','#e76624'],['puzzles','#00a888']],mx=Math.max(4,...dl.flatMap(x=>S.map(s=>x[s[0]])));
+  const st=[1,2,5,10,20,50,100,200,500,1000].find(k=>k*4>=mx)||Math.ceil(mx/4),top=st*4,x=i=>pl+(n===1?iw/2:i/(n-1)*iw),y=v=>pt+ih-v/top*ih;
+  let g='';for(let k=0;k<=4;k++){const v=st*k;g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="#22332b"/><text x="${pl-6}" y="${y(v)+4}" text-anchor="end" class="ax">${v}</text>`}
+  const every=Math.max(1,Math.ceil(n/Math.floor(iw/60)));dl.forEach((d,i)=>{if(i%every===0)g+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle" class="ax">${d.dy.slice(5)}</text>`});
+  for(const[k,c]of S){g+=`<path d="${dl.map((d,i)=>(i?'L':'M')+x(i).toFixed(1)+','+y(d[k]).toFixed(1)).join('')}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round"/>`;if(n<=40)dl.forEach((d,i)=>g+=`<circle cx="${x(i)}" cy="${y(d[k])}" r="3.5" fill="${c}" stroke="#121d19" stroke-width="2"/>`)}
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${g}<line id="xh" y1="${pt}" y2="${H-pb}" stroke="#97a89f" stroke-dasharray="3 3" opacity="0"/></svg><div class="tt" hidden></div>`;
+  const svg=el.querySelector('svg'),tt=el.querySelector('.tt'),xh=el.querySelector('#xh');
+  const mv=e=>{const rc=svg.getBoundingClientRect(),px=(e.clientX-rc.left)*W/rc.width,i=Math.max(0,Math.min(n-1,Math.round((px-pl)/(iw/Math.max(1,n-1))))),d=dl[i];
+    xh.setAttribute('x1',x(i));xh.setAttribute('x2',x(i));xh.setAttribute('opacity',1);tt.hidden=false;tt.innerHTML=`<b>${d.dy}</b><br>${d.visitors} visitors (${d.new_visitors} new)<br>${d.searches} searches · ${d.analyses} reviews<br>${d.puzzles} puzzles`;
+    tt.style.left=Math.min(Math.max(0,x(i)*rc.width/W-tt.offsetWidth/2),rc.width-tt.offsetWidth)+'px'};
+  svg.addEventListener('pointermove',mv);svg.addEventListener('pointerdown',mv);svg.addEventListener('pointerleave',()=>{tt.hidden=true;xh.setAttribute('opacity',0)});
+}
+$('rng').onclick=e=>{const b=e.target.closest('button');if(!b)return;D=+b.dataset.d;document.querySelectorAll('#rng button').forEach(x=>x.classList.toggle('on',x===b));load()};
+addEventListener('resize',()=>{clearTimeout(window._r);window._r=setTimeout(()=>DATA&&chart(),150)});
+load();setInterval(load,120000);
+</script></body></html>
