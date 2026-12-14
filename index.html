@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Ferzly — your personal chess improvement platform</title>
 <meta name="claude:search" content="Ferzly is a chess game review app: type a chess.com username to list your games, or paste a PGN, and a Stockfish engine running in the browser rates every move from Brilliant to Blunder. It has a dark arena look with an animated board, evaluation bar and graph, best-move arrows, step-through engine lines and accuracy scores, much like chess.com Game Review or lichess analysis.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -33,6 +33,32 @@ button:disabled{opacity:.5;cursor:default}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.fc{opacity:1;transform:none}.vis .ic{transform:none}.hb span{width:var(--w)}.tb i{height:var(--h)}.mb line{stroke-dashoffset:0}}
 </style>
 <style>.pw{display:flex;gap:6px}.pw input{flex:1;min-width:0}.pw .mini{flex:none}.pwc{border:1px solid var(--line);background:var(--pan2);border-radius:14px;padding:14px;margin-bottom:16px}.pwc form{display:grid;gap:10px}.pwc h3 small{color:var(--mut);font-weight:500}.lnk{background:none;border:0;padding:0;color:var(--blue);text-decoration:underline;cursor:pointer;font:inherit;min-height:0}#acctBody form{display:grid;gap:10px}</style>
+<style>
+html.dlgOpen,html.dlgOpen body{overflow:hidden}
+#acctDlg{position:fixed;top:var(--vvt,0);left:0;right:0;bottom:auto;height:var(--vvh,100dvh);align-items:center;padding:12px;padding-top:max(12px,env(safe-area-inset-top))}
+.adlg{position:relative;max-height:100%;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:26px 22px 22px;gap:18px;width:min(100%,420px)}
+@media(max-width:600px){#acctDlg{align-items:flex-start;padding:8px}.adlg{width:100%;border-radius:20px;padding:24px 18px 20px}}
+.xbtn{position:absolute;top:10px;right:10px;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;background:transparent;border:0;color:var(--mut);font-size:18px}
+.xbtn:hover{background:var(--pan2);color:var(--ink)}
+.ahd{display:grid;gap:6px;padding-right:30px}.ahd h2{margin:0;font-size:24px;line-height:1.2}.ahd p{margin:0}
+.alogo{width:44px;height:44px;border-radius:14px;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:6px}
+.af{display:grid;gap:14px}.fld{display:grid;gap:6px;font-size:14px;font-weight:600;color:var(--mut)}
+.af input{font-size:17px;min-height:52px;border-radius:14px;padding:0 14px}
+.pw{display:flex;position:relative}.pw input{flex:1;min-width:0;padding-right:72px}.pwT{position:absolute;right:6px;top:6px;bottom:6px;min-height:0;padding:0 12px;border-radius:10px;background:var(--pan2);border:0;font-size:14px;color:var(--ink)}
+input.code{font:700 28px/1 Sora,monospace;letter-spacing:.4em;text-align:center;min-height:62px}
+.go.big{min-height:54px;font-size:17px;width:100%}
+.who{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--pan2);border-radius:14px;padding:12px 14px;font-weight:600;overflow:hidden}.who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.alt{display:grid;gap:10px;justify-items:center}.ghost{width:100%;background:transparent;border:1px solid var(--line);min-height:48px}
+.amsg{margin:0;min-height:0;font-size:15px;color:var(--mut)}.amsg:empty{display:none}.amsg.bad{color:#ff8a8d;background:rgba(255,90,95,.1);border-radius:12px;padding:10px 12px}
+.fine{margin:0;font-size:13px;color:var(--mut);text-align:center}
+#toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(-50%,20px);opacity:0;background:var(--ink);color:var(--bg);font-weight:700;padding:12px 18px;border-radius:999px;z-index:80;transition:.25s;pointer-events:none}#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<style>
+.hmsg,.ldr{display:flex;align-items:center;gap:12px;justify-content:space-between;background:var(--pan);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:14px;color:var(--mut)}.hmsg b,.ldr b{color:var(--ink)}
+.ldr>div{flex:1;display:grid}.ldr small{color:var(--mut)}
+.spin{width:38px;height:38px;flex:none;border-radius:12px;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px;animation:spin 1.6s cubic-bezier(.6,0,.4,1) infinite}
+@keyframes spin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(180deg) scale(.85)}100%{transform:rotate(360deg) scale(1)}}
+</style>
 </head>
 <body class="ps-cb">
 
@@ -60,7 +86,7 @@ header button{white-space:nowrap}@media(max-width:520px){#newBtn{display:none}.l
 .pset .ico{width:32px;height:32px;display:inline-block;background-size:contain;background-repeat:no-repeat}
 .tg{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:600}.tg input{width:22px;height:22px;accent-color:var(--acc)}
 </style>
-<div id="acctDlg" class="modal" hidden role="dialog" aria-label="Account"><div class="dlg"><div style="display:flex;justify-content:flex-end"><button id="acctClose" class="mini">Close</button></div><div id="acctBody"></div></div></div>
+<div id="acctDlg" class="modal" hidden role="dialog" aria-modal="true" aria-label="Account"><div class="dlg adlg"><button id="acctClose" class="xbtn" aria-label="Close">✕</button><div id="acctBody"></div></div></div>
 <div id="setDlg" hidden role="dialog" aria-label="Settings"><div class="dlg">
   <div style="display:flex;justify-content:space-between;align-items:center"><h2>Settings</h2><button id="setClose" class="mini">Done</button></div>
   <div><h3>Board</h3><div class="sw">
@@ -171,7 +197,7 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
   </div>
   <div id="dash" hidden></div>
   <div class="ghead" id="gHead" hidden><h2 id="gTitle">Recent games</h2><div class="hr"><button id="starBtn" class="mini" hidden>☆ Favourite</button><button id="allToggle" class="mini"></button></div></div>
-  <p id="bgStat" class="how" hidden role="status"></p>
+  <div id="bgStat" hidden role="status"></div>
   <div id="flt" hidden>
     <div class="srch"><input id="oppQ" type="search" placeholder="Search opponent, e.g. shar…" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sugg" aria-label="Search opponent"><ul id="sugg" role="listbox" hidden></ul></div>
     <div class="seg" data-f="tc"><button data-v="">All</button><button data-v="bullet">Bullet</button><button data-v="blitz">Blitz</button><button data-v="rapid">Rapid</button><button data-v="daily">Daily</button></div>
@@ -374,6 +400,7 @@ details.card summary{cursor:pointer;font-weight:600}
     <div class="seg" data-k="col"><button data-v="">Both colours</button><button data-v="w">White</button><button data-v="b">Black</button><button data-v="" data-k2="x" hidden></button></div>
     <div class="seg" data-k="rated"><button data-v="">Rated and casual</button><button data-v="1">Rated only</button></div>
     <p id="stRangeL" role="status"></p>
+    <div id="stLoad" class="hmsg" hidden></div>
   </div>
   <div id="stBody" style="display:grid;gap:16px"></div>
 </div></section>
@@ -421,6 +448,6 @@ details.card summary{cursor:pointer;font-weight:600}
 <footer style="border-top:1px solid var(--line);padding:20px 16px;text-align:center;color:var(--mut);font-size:13px">Ferzly is named after the <i>ferz</i>, the Persian ancestor of the chess queen and the king’s advisor. · Engine: Stockfish 19 (GPL v3) via stockfish.js · Openings: lichess chess-openings (CC0) · Not affiliated with chess.com</footer>
 <script src="chess.js?v=3"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=28"></script>
+<script src="app.js?v=29"></script>
 </body>
 </html>

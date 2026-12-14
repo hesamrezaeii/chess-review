@@ -690,24 +690,28 @@ function pickSug(u){$('oppQ').value=u;F.exact=u;F.q=u.toLowerCase();hideSug();SH
 function keyOf(g){const m=/\[Link "([^"]+)"\]/.exec(g.pgn);return linkKey(m?m[1]:g.url)}
 async function loadMore(){
   const btn=$('moreBtn');btn.disabled=true;let added=0,months=0;
-  try{while(ARCH.length&&added<20&&months<3){months++;const gs=(await fetchNext()).sort((a,b)=>b.end_time-a.end_time);GAMES.push(...gs);added+=gs.length}}
+  try{while(ARCH.length&&added<(GAMES.length?20:50)&&months<3){months++;const gs=(await fetchNext()).sort((a,b)=>b.end_time-a.end_time);GAMES.push(...gs);added+=gs.length}}
   catch(e){$('gstat').textContent="Couldn't load games from chess.com. Check your connection and try again."}
-  btn.disabled=false;fillOpenings();await renderGames();renderIns();
+  btn.disabled=false;fillOpenings();await renderGames();renderIns();histMsg();
 }
 let LA=null;const CAP=5000;
 function bgMsg(t){$('bgStat').textContent=t;$('bgStat').hidden=!t}
+function histMsg(){const el=$('bgStat');if(LA){el.hidden=false;el.className='ldr';el.innerHTML=`<span class="spin" aria-hidden="true">♛</span><div><b>Loading all games…</b><small>${GAMES.length} games so far${PLAT==='cc'&&ARCH.length?` · ${ARCH.length} month${ARCH.length>1?'s':''} to go`:''}. You can keep using Ferzly.</small></div><button class="mini" data-h="stop">Stop</button>`;return}
+  el.className='hmsg';if(!GAMES.length){el.hidden=true;return}el.hidden=false;
+  el.innerHTML=ARCH.length?`<span>Showing the latest <b>${GAMES.length}</b> games.</span><button class="mini" data-h="all">Load all games</button>`:`<span>All <b>${GAMES.length}</b> games loaded.</span>`;
+  if($('stLoad'))$('stLoad').innerHTML=ARCH.length||LA?el.innerHTML.replace(/class="mini"/,'class="mini"'):''}
+$('bgStat').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;if(b.dataset.h==='all')loadAll(false);else if(LA)LA.dead=true});
 async function loadAll(auto){
   const b=$('allBtn');if(LA){if(!auto){LA.dead=true}return}
-  const tok=LA={dead:false,un:UN};b.textContent='Stop loading';let n=0;
+  const tok=LA={dead:false,un:UN};b.textContent='Stop loading';let n=0;histMsg();
   while(ARCH.length&&!tok.dead&&UN===tok.un){
-    if(auto&&GAMES.length>=CAP)break;
-    const msg=PLAT==='cc'?`Loading full history… ${GAMES.length} games so far, ${ARCH.length} month${ARCH.length>1?'s':''} to go`:`Loading full history… ${GAMES.length} games so far`;bgMsg(msg);if(ALLV)$('gstat').textContent=msg;
+    if(GAMES.length>=CAP)break;
     try{const gs=await fetchNext();if(UN!==tok.un)return;GAMES.push(...gs)}catch(e){break}
-    n++;await new Promise(r=>setTimeout(r,60));
+    n++;histMsg();if(!$('stats').hidden){$('stLoad').innerHTML=$('bgStat').innerHTML;$('stLoad').className=$('bgStat').className}await new Promise(r=>(window.requestIdleCallback||setTimeout)(()=>setTimeout(r,120)));
   }
   if(UN!==tok.un)return;
-  GAMES.sort((a,c)=>c.end_time-a.end_time);LA=null;b.textContent='Load entire history';
-  bgMsg(ARCH.length?(GAMES.length>=CAP?`Loaded the latest ${GAMES.length} games. Older ones: See all games → Load entire history.`:'Loading paused. See all games → Load entire history to continue.'):`Full history loaded: ${GAMES.length} games.`);
+  GAMES.sort((a,c)=>c.end_time-a.end_time);LA=null;b.textContent='Load entire history';histMsg();
+  if(tok.dead)toast(`Stopped: ${GAMES.length} games loaded`);else toast(`All ${GAMES.length} games loaded`);
   fillOpenings();await renderGames();renderIns();if(!$('stats').hidden)renderStats();
 }
 async function findGames(){
@@ -722,8 +726,8 @@ async function findGames(){
     ARCH=((await r.json()).archives||[]).slice().reverse()}
     if(!ARCH.length){$('gstat').textContent=u+' has no games yet.';$('findBtn').disabled=false;return}
     await loadMore();
-    if(firstRun&&GAMES.length){ls.set('fz_onb','1');const g=GAMES.slice().sort((a,b)=>b.end_time-a.end_time)[0];$('findBtn').disabled=false;if(ARCH.length)loadAll(true);updStar();ONB=true;start(g.pgn);return}
-    if(ARCH.length)loadAll(true);else bgMsg(`Full history loaded: ${GAMES.length} games.`);
+    histMsg();
+    if(firstRun&&GAMES.length){ls.set('fz_onb','1');const g=GAMES.slice().sort((a,b)=>b.end_time-a.end_time)[0];$('findBtn').disabled=false;updStar();ONB=true;start(g.pgn);return}
     updStar();
   }catch(e){$('gstat').textContent="Couldn't reach '+(PLAT==='cc'?'chess.com':'lichess')+' from here. Inside Claude, username search is blocked: open hesamrezaeii.github.io/chess-review, or paste a PGN below."}
   $('findBtn').disabled=false;
@@ -959,7 +963,7 @@ async function acctInit(){
   try{await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='supabase.js?v=1';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)})}catch(e){return}
   SB=supabase.createClient(FZ_SUPA.url,FZ_SUPA.key,{auth:{persistSession:true,detectSessionInUrl:true,flowType:'implicit'}});
   $('acctBtn').hidden=false;$('comm').hidden=false;
-  SB.auth.onAuthStateChange((ev,s)=>{const was=!!SESSION;SESSION=s;if(ev==='PASSWORD_RECOVERY'){AMODE='newpw';setTimeout(openAcct,0);return}if(!!s!==was||ev==='USER_UPDATED')loadMe()});
+  SB.auth.onAuthStateChange((ev,s)=>{const was=!!SESSION;SESSION=s;if(ev==='PASSWORD_RECOVERY'){AMODE='newpw';setTimeout(openAcct,0);return}if(ev==='SIGNED_IN'&&!$('acctDlg').hidden&&AS.step==='code'&&!was){AS.step='email';clearInterval(AS.tick)}if(!!s!==was||ev==='USER_UPDATED')loadMe()});
   const{data}=await SB.auth.getSession();SESSION=data.session;await loadMe();
   if(/error_code=otp_expired|error=access_denied/.test(location.hash)){try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}openAcct();$('acctMsg').textContent='That link has expired or was already used. Send a new one.'}
 }
@@ -972,20 +976,38 @@ async function loadMe(){
 }
 function acctBtnUI(){const b=$('acctBtn');if(!SESSION){b.textContent='Sign in';b.className='';return}
   const n=(MEP&&(MEP.display_name||MEP.handle))||SESSION.user.email||'?';b.textContent=n.slice(0,1).toUpperCase();b.className='av';b.setAttribute('aria-label','Your account')}
-function openAcct(){renderAcct();$('acctDlg').hidden=false}
-let AMODE=ls.get('fz_haspw')?'pw':'in';
-const PWF=(id,auto,lbl)=>`<label>${lbl}<span class="pw"><input type="password" id="${id}" name="${auto==='current-password'?'password':'new-password'}" required minlength="8" autocomplete="${auto}"><button type="button" class="mini pwT" aria-label="Show password">Show</button></span></label>`;
+const AS={step:ls.get('fz_haspw')?'pw':'email',email:ls.get('fz_email')||'',why:'login',sent:0,busy:false};let AMODE='';
+function openAcct(){if(!SESSION&&AS.step!=='code')AS.step=AS.email&&ls.get('fz_haspw')?'pw':'email';renderAcct();$('acctDlg').hidden=false;document.documentElement.classList.add('dlgOpen');fitDlg();
+  setTimeout(()=>{const f=$('acctBody').querySelector('input:not([hidden]):not([readonly])');if(f&&!SESSION&&matchMedia('(hover:hover)').matches)f.focus()},60)}
+function closeAcct(){$('acctDlg').hidden=true;document.documentElement.classList.remove('dlgOpen');clearInterval(AS.tick)}
+function fitDlg(){const v=window.visualViewport;const h=v?v.height:innerHeight,t=v?v.offsetTop:0;document.documentElement.style.setProperty('--vvh',h+'px');document.documentElement.style.setProperty('--vvt',t+'px')}
+if(window.visualViewport){visualViewport.addEventListener('resize',fitDlg);visualViewport.addEventListener('scroll',fitDlg)}
+$('acctBody').addEventListener('focusin',e=>{if(/INPUT|TEXTAREA/.test(e.target.tagName))setTimeout(()=>e.target.scrollIntoView({block:'center',behavior:'smooth'}),280)});
+const PWF=(id,auto,lbl)=>`<label class="fld">${lbl}<span class="pw"><input type="password" id="${id}" name="${auto==='current-password'?'password':'new-password'}" required minlength="8" autocomplete="${auto}" enterkeyhint="done"><button type="button" class="pwT" aria-label="Show password">Show</button></span></label>`;
+const emailChip=()=>`<div class="who"><span>${esc(AS.email)}</span><button type="button" class="lnk" data-st="email">Change</button></div><input type="email" name="username" autocomplete="username" value="${esc(AS.email)}" hidden>`;
+const errTxt=m=>/invalid login/i.test(m)?'That password isn’t right. Try again, or sign in with a code.':/token|otp|expired|invalid/i.test(m)?'That code isn’t right or has expired. Check the latest email, or send a new code.':/not confirmed/i.test(m)?'Your email isn’t confirmed yet. Sign in with a code first.':/rate|security purposes|seconds/i.test(m)?'Too many tries. Wait a minute, then try again.':/fetch|network/i.test(m)?'No connection. Check your internet and try again.':m;
+function setMsg(t,bad){const m=$('acctMsg');if(m){m.textContent=t||'';m.className='amsg'+(bad?' bad':'')}}
+function abusy(on,label){AS.busy=on;const b=$('acctBody').querySelector('form .go');if(b){b.disabled=on;if(on){b.dataset.l=b.textContent;b.textContent=label||'One moment…'}else if(b.dataset.l)b.textContent=b.dataset.l}}
+function tickResend(){clearInterval(AS.tick);const upd=()=>{const b=$('resendB');if(!b){clearInterval(AS.tick);return}const left=Math.max(0,60-Math.round((Date.now()-AS.sent)/1000));b.disabled=left>0;b.textContent=left?`Send a new code in ${left}s`:'Send a new code';if(!left)clearInterval(AS.tick)};upd();AS.tick=setInterval(upd,1000)}
+async function sendCode(why){
+  AS.why=why;abusy(true,'Sending…');
+  const{error}=await SB.auth.signInWithOtp({email:AS.email,options:{emailRedirectTo:SITE,shouldCreateUser:why!=='reset'}});
+  abusy(false);if(error&&!/signups not allowed|not found/i.test(error.message)){setMsg(errTxt(error.message),true);return false}
+  AS.sent=Date.now();AS.step='code';renderAcct();return true}
 function renderAcct(){
-  const d=$('acctBody'),em=esc(ls.get('fz_email')||'');
-  if(AMODE==='newpw'&&SESSION){d.innerHTML=`<h2>Choose a new password</h2><form id="newpwF"><input type="email" name="username" autocomplete="username" value="${esc(SESSION.user.email||'')}" hidden>${PWF('npw','new-password','New password <small>at least 8 characters</small>')}<button class="go" type="submit">Save password</button></form><p id="acctMsg" class="how" role="status"></p>`;return}
+  const d=$('acctBody');
+  if(AMODE==='newpw'&&SESSION){d.innerHTML=`<div class="ahd"><h2>Choose a new password</h2><p class="how">At least 8 characters. Your browser can save it for next time.</p></div><form id="newpwF" class="af"><input type="email" name="username" autocomplete="username" value="${esc(SESSION.user.email||'')}" hidden>${PWF('npw','new-password','New password')}<button class="go big" type="submit">Save password</button></form><p id="acctMsg" class="amsg" role="status"></p>`;return}
   if(!SESSION){
-    if(AMODE==='reset'){d.innerHTML=`<h2>Reset your password</h2><p class="how">We’ll email you a link. Open it on this device to choose a new password.</p><form id="resetF"><label>Email<input type="email" id="loginE" name="username" required autocomplete="username" value="${em}"></label><button class="go" type="submit">Send reset link</button></form><p class="how"><button type="button" class="lnk" data-am="pw">Back to sign in</button></p><p id="acctMsg" class="how" role="status"></p>`;return}
-    d.innerHTML=`<h2>Sign in to Ferzly</h2><p class="how">Link your chess.com and lichess accounts, keep favourites and follow other players.</p>
-    <form id="linkF"><label>Email<input type="email" id="loginE" name="username" required autocomplete="username" value="${em}" placeholder="you@example.com"></label>
-    <div id="pwRow" ${AMODE==='pw'?'':'hidden'}>${AMODE==='pw'?PWF('loginP','current-password','Password'):''}</div>
-    <button class="go" type="submit">${AMODE==='pw'?'Sign in':'Email me a sign-in link'}</button></form>
-    <p class="how">${AMODE==='pw'?'No password yet, or first time here? <button type="button" class="lnk" data-am="in">Use an email link instead</button><br><button type="button" class="lnk" data-am="reset">Forgot password?</button>':'First time? The link confirms your email and creates your account. After that you can add a password.<br>Already have a password? <button type="button" class="lnk" data-am="pw">Sign in with password</button>'}</p>
-    <p id="acctMsg" class="how" role="status"></p>`;return}
+    const st=AS.step;
+    if(st==='email'){d.innerHTML=`<div class="ahd"><span class="alogo">♛</span><h2>Sign in or create an account</h2><p class="how">Save your chess profile, link chess.com and lichess, and follow other players.</p></div>
+      <form id="emailF" class="af" novalidate><label class="fld">Email<input type="email" id="loginE" name="username" required autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" value="${esc(AS.email)}" placeholder="you@example.com"></label>
+      <button class="go big" type="submit">Continue</button></form><p id="acctMsg" class="amsg" role="status"></p><p class="fine">New here? We’ll email you a code to confirm it’s you. Your email is never shown to other players.</p>`;return}
+    if(st==='pw'){d.innerHTML=`<div class="ahd"><h2>Welcome back</h2></div><form id="pwF" class="af">${emailChip()}${PWF('loginP','current-password','Password')}<button class="go big" type="submit">Sign in</button></form><p id="acctMsg" class="amsg" role="status"></p>
+      <div class="alt"><button type="button" class="ghost" data-act="code">Email me a code instead</button><button type="button" class="lnk" data-act="forgot">Forgot password?</button></div>`;return}
+    if(st==='code'){d.innerHTML=`<div class="ahd"><span class="alogo">✉</span><h2>${AS.why==='reset'?'Reset your password':'Check your email'}</h2><p class="how">We sent a 6-digit code to <b>${esc(AS.email)}</b>. Enter it below${AS.why==='reset'?', then choose a new password.':'. You can also tap the link in the email.'}</p></div>
+      <form id="codeF" class="af"><input type="email" name="username" autocomplete="username" value="${esc(AS.email)}" hidden><label class="fld">Code<input id="codeI" class="code" required inputmode="numeric" pattern="[0-9]{6,10}" maxlength="10" autocomplete="one-time-code" enterkeyhint="done" placeholder="••••••"></label><button class="go big" type="submit">${AS.why==='reset'?'Continue':'Sign in'}</button></form><p id="acctMsg" class="amsg" role="status"></p>
+      <div class="alt"><button type="button" class="ghost" id="resendB" data-act="resend" disabled>Send a new code</button><button type="button" class="lnk" data-st="email">Use a different email</button>${ls.get('fz_haspw')&&AS.why!=='reset'?'<button type="button" class="lnk" data-st="pw">Use my password</button>':''}</div><p class="fine">Can’t find it? Check spam or promotions. It can take a minute.</p>`;tickResend();return}
+  }
   const p=MEP||{};
   const hasPw=!!(SESSION.user.user_metadata&&SESSION.user.user_metadata.has_pw);
   d.innerHTML=(!hasPw&&!ls.get('fz_nopw_'+SESSION.user.id)?`<div class="pwc"><h3>Add a password <small>optional</small></h3><p class="how">Your email is confirmed. Add a password so next time you can sign in without waiting for an email.</p><form id="newpwF"><input type="email" name="username" autocomplete="username" value="${esc(SESSION.user.email||'')}" hidden>${PWF('npw','new-password','Password <small>at least 8 characters</small>')}<div class="acts"><button class="go" type="submit">Save password</button><button type="button" id="noPw">Not now</button></div></form><p id="pwMsg" class="how" role="status"></p></div>`:'')+`<h2>${MEP?'Your profile':'Finish your profile'}</h2><p class="how">Signed in as ${esc(SESSION.user.email||'')}. Your handle, name, bio and linked usernames are public; your email is not.</p>
@@ -999,28 +1021,27 @@ function renderAcct(){
     </form><p id="acctMsg" class="how" role="status"></p>`;
 }
 $('acctBody').addEventListener('submit',async e=>{
-  e.preventDefault();const msg=$('acctMsg');
-  const em=$('loginE')&&$('loginE').value.trim();if(em)ls.set('fz_email',em);
-  const errTxt=m=>/invalid login/i.test(m)?'Wrong email or password.':/not confirmed/i.test(m)?'Please confirm your email first (check your inbox), then sign in.':/already registered|already exists/i.test(m)?'That email already has an account. Sign in instead, or use “Forgot password?”.':/rate|security purposes/i.test(m)?'Too many tries. Wait a minute and try again.':/password/i.test(m)?m:'Something went wrong: '+m;
-  const remember=(pw)=>{ls.set('fz_haspw','1');try{if(window.PasswordCredential&&navigator.credentials)navigator.credentials.store(new PasswordCredential({id:em||SESSION.user.email,password:pw,name:'Ferzly'}))}catch(_){}};
-  if(e.target.id==='linkF'&&AMODE!=='pw'){msg.textContent='Sending…';
-    const{error}=await SB.auth.signInWithOtp({email:em,options:{emailRedirectTo:SITE}});
-    msg.textContent=error?errTxt(error.message):'Check your inbox and tap the link. It confirms your email and signs you in.';return}
-  if(e.target.id==='linkF'){const pw=$('loginP').value;msg.textContent=AMODE==='up'?'Creating account…':'Signing in…';
-    if(false){const{data,error}=await SB.auth.signUp({email:em,password:pw,options:{emailRedirectTo:SITE,data:{has_pw:true}}});
-      if(error){msg.textContent=errTxt(error.message);return}
-      if(data.user&&data.user.identities&&!data.user.identities.length){msg.textContent=errTxt('already registered');return}
-      remember(pw);if(!data.session){msg.textContent='Account created. Confirm your email once (check your inbox), then sign in here with your password.';AMODE='in';return}
-      AMODE='in';return}
-    const{error}=await SB.auth.signInWithPassword({email:em,password:pw});
-    if(error){msg.textContent=errTxt(error.message);return}remember(pw);
-    if(MEP)$('acctDlg').hidden=true;return}
-  if(e.target.id==='resetF'){msg.textContent='Sending…';const{error}=await SB.auth.resetPasswordForEmail(em,{redirectTo:SITE});
-    msg.textContent=error?errTxt(error.message):'If that email has an account, a reset link is on its way.';return}
-  if(e.target.id==='newpwF'){const pw=$('npw').value,msg=$('pwMsg')||$('acctMsg');msg.textContent='Saving…';const{error}=await SB.auth.updateUser({password:pw,data:{has_pw:true}});
-    if(error){msg.textContent=errTxt(error.message);return}remember(pw);AMODE='pw';
+  e.preventDefault();if(AS.busy)return;const msg=$('acctMsg');setMsg('');
+  const remember=(pw)=>{ls.set('fz_haspw','1');try{if(window.PasswordCredential&&navigator.credentials)navigator.credentials.store(new PasswordCredential({id:AS.email||SESSION.user.email,password:pw,name:'Ferzly'}))}catch(_){}};
+  const done=t=>{toast(t);if(MEP)closeAcct();else renderAcct()};
+  if(e.target.id==='emailF'){const v=$('loginE').value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)){setMsg('Enter a valid email address.',true);$('loginE').focus();return}
+    AS.email=v;ls.set('fz_email',v);
+    if(ls.get('fz_haspw')&&ls.get('fz_pwfor')===v){AS.step='pw';renderAcct();setTimeout(()=>$('loginP').focus(),50);return}
+    await sendCode('login');setTimeout(()=>$('codeI')&&$('codeI').focus(),50);return}
+  if(e.target.id==='pwF'){const pw=$('loginP').value;if(!pw){setMsg('Enter your password.',true);return}abusy(true,'Signing in…');
+    const{error}=await SB.auth.signInWithPassword({email:AS.email,password:pw});abusy(false);
+    if(error){setMsg(errTxt(error.message),true);$('loginP').select();return}remember(pw);ls.set('fz_pwfor',AS.email);done('Signed in');return}
+  if(e.target.id==='codeF'){const c=$('codeI').value.replace(/\D/g,'');if(c.length<6){setMsg('Enter the 6-digit code from the email.',true);return}
+    if(AS.why==='reset')AMODE='newpw';abusy(true,'Checking…');
+    const{error}=await SB.auth.verifyOtp({email:AS.email,token:c,type:'email'});abusy(false);
+    if(error){AMODE='';setMsg(errTxt(error.message),true);$('codeI').select();return}
+    SESSION=(await SB.auth.getSession()).data.session||SESSION;AS.step='email';clearInterval(AS.tick);
+    if(AS.why==='reset'){renderAcct();setTimeout(()=>$('npw')&&$('npw').focus(),50);return}
+    await loadMe();done('Signed in');return}
+  if(e.target.id==='newpwF'){const pw=$('npw').value,m=$('pwMsg')?'pwMsg':'acctMsg';if(pw.length<8){$(m).textContent='Use at least 8 characters.';return}$(m).textContent='Saving…';const{error}=await SB.auth.updateUser({password:pw,data:{has_pw:true}});
+    if(error){$(m).textContent=errTxt(error.message);return}remember(pw);ls.set('fz_pwfor',(SESSION.user.email||'').toLowerCase());AMODE='';
     try{history.replaceState(null,'',location.pathname+location.search)}catch(_){}
-    SESSION=(await SB.auth.getSession()).data.session||SESSION;await loadMe();renderAcct();$('acctMsg').textContent='Password saved. Next time, sign in with your email and password.';return}
+    SESSION=(await SB.auth.getSession()).data.session||SESSION;await loadMe();toast('Password saved');if(MEP)closeAcct();else renderAcct();return}
   if(e.target.id==='profF'){
     const h=$('pfH').value.trim().toLowerCase();if(!/^[a-z0-9_]{3,20}$/.test(h)){msg.textContent='Handle: 3–20 characters, a–z, 0–9 and _ only.';return}
     const row={id:SESSION.user.id,handle:h,display_name:$('pfN').value.trim()||null,chesscom:$('pfC').value.trim()||null,lichess:$('pfL').value.trim()||null,bio:$('pfB').value.trim()||null};
@@ -1028,16 +1049,23 @@ $('acctBody').addEventListener('submit',async e=>{
     if(error){msg.textContent=/duplicate|unique/i.test(error.message)?'That handle is taken. Try another.':'Could not save: '+error.message;return}
     await loadMe();renderAcct();$('acctMsg').textContent='Saved.'}
 });
+$('acctBody').addEventListener('input',e=>{if(e.target.id==='codeI'){const v=e.target.value.replace(/\D/g,'');if(v!==e.target.value)e.target.value=v;if(v.length===6&&!AS.busy)$('codeF').requestSubmit()}});
 $('acctBody').addEventListener('click',async e=>{
-  const am=e.target.closest('[data-am]');if(am){AMODE=am.dataset.am;renderAcct();const f=$('loginE');f&&!f.value?f.focus():$('loginP')&&$('loginP').focus();return}
-  if(e.target.classList.contains('pwT')){const i=e.target.previousElementSibling,sh=i.type==='password';i.type=sh?'text':'password';e.target.textContent=sh?'Hide':'Show';e.target.setAttribute('aria-label',sh?'Hide password':'Show password');return}
-  if(e.target.id==='chPw'){AMODE='newpw';renderAcct();return}
-  if(e.target.id==='noPw'){ls.set('fz_nopw_'+SESSION.user.id,'1');renderAcct();return}
-  if(e.target.id==='signOut'){AMODE=ls.get('fz_haspw')?'pw':'in';await SB.auth.signOut();SESSION=null;await loadMe();$('acctDlg').hidden=true}
-  if(e.target.id==='myGames'){$('acctDlg').hidden=true;openPlayer(MEP.chesscom?'cc':'li',MEP.chesscom||MEP.lichess)}
+  const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.st){AS.step=t.dataset.st;setMsg('');renderAcct();const f=$('acctBody').querySelector('input:not([hidden])');f&&f.focus();return}
+  if(t.dataset.act==='code'){await sendCode('login');setTimeout(()=>$('codeI')&&$('codeI').focus(),50);return}
+  if(t.dataset.act==='forgot'){await sendCode('reset');setTimeout(()=>$('codeI')&&$('codeI').focus(),50);return}
+  if(t.dataset.act==='resend'){t.disabled=true;const ok=await sendCode(AS.why);if(ok)setMsg('New code sent. Use the newest email.');return}
+  if(t.classList.contains('pwT')){const i=t.previousElementSibling,sh=i.type==='password';i.type=sh?'text':'password';t.textContent=sh?'Hide':'Show';t.setAttribute('aria-label',sh?'Hide password':'Show password');i.focus();return}
+  if(t.id==='chPw'){AMODE='newpw';renderAcct();return}
+  if(t.id==='noPw'){ls.set('fz_nopw_'+SESSION.user.id,'1');renderAcct();return}
+  if(t.id==='signOut'){await SB.auth.signOut();SESSION=null;await loadMe();closeAcct();toast('Signed out')}
+  if(t.id==='myGames'){closeAcct();openPlayer(MEP.chesscom?'cc':'li',MEP.chesscom||MEP.lichess)}
 });
-$('acctBtn').onclick=()=>{if(!SB)return;if(AMODE==='reset'||AMODE==='newpw')AMODE=ls.get('fz_haspw')?'pw':'in';openAcct()};
-$('acctDlg').addEventListener('click',e=>{if(e.target.id==='acctDlg'||e.target.id==='acctClose')$('acctDlg').hidden=true});
+$('acctBtn').onclick=()=>{if(!SB)return;if(AMODE==='newpw'&&!SESSION)AMODE='';openAcct()};
+$('acctDlg').addEventListener('click',e=>{if(e.target.id==='acctDlg'||e.target.id==='acctClose')closeAcct()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('acctDlg').hidden)closeAcct()});
+function toast(t){let el=$('toast');if(!el){el=document.createElement('div');el.id='toast';el.setAttribute('role','status');document.body.appendChild(el)}el.textContent=t;el.className='on';clearTimeout(toast._t);toast._t=setTimeout(()=>el.className='',2600)}
 function openPlayer(plat,u){if(!u)return;goHome();setPlat(plat);$('user').value=u;syncMe();findGames();$('inp').scrollIntoView({behavior:'smooth'})}
 
 /* community: search users, follows, feed, favourite players */
@@ -1129,7 +1157,8 @@ async function renderStats(){
   const[a,b]=stRange(),gs=stGames(a,b),len=b-a,prev=ST.per==='all'?[]:stGames(a-len,a-1);
   const recs=new Map((await DB.all()).filter(r=>r.meta&&r.meta.user===UN).map(r=>[r.k,r.meta]));
   const metaOf=g=>recs.get(g._k||(g._k=keyOf(g)));
-  $('stRangeL').textContent=`${fmtD(a)} – ${fmtD(b)} · ${gs.length} game${gs.length===1?'':'s'}${ARCH.length?' · older history still loading':''}`;
+  $('stRangeL').textContent=`${fmtD(a)} – ${fmtD(b)} · ${gs.length} game${gs.length===1?'':'s'}${ARCH.length?' · older games not loaded':''}`;
+  if(ARCH.length||LA){$('stLoad').hidden=false;$('stLoad').innerHTML=$('bgStat').innerHTML}else $('stLoad').hidden=true;
   if(!gs.length){$('stBody').innerHTML=`<p class="how">No games in this period with these filters.</p>`;return}
   const delta=(x,y,suf='',dp=0)=>y==null||x==null||!prev.length?'':`<em class="${x-y>=0?'up':'dn'}">${x-y>=0?'▲':'▼'} ${Math.abs(x-y).toFixed(dp)}${suf} vs previous period</em>`;
   // rating per time class
@@ -1222,6 +1251,7 @@ function drawStats(){
   if($('cAcc'))lineChart('cAcc',[{n:'Accuracy',c:'#00a888',v:B.list.map(x=>{const m=x.games.map(metaOf).filter(q=>q&&q.acc!=null);return m.length?avg(m.map(q=>q.acc)):null})}],L,v=>v.toFixed(0),{extra:i=>{const m=B.list[i].games.map(metaOf).filter(q=>q&&q.acc!=null);return`<div>${m.length} analyzed</div>`}});
 }
 function openStats(){showScreen('stats');renderStats()}
+$('stLoad').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;if(b.dataset.h==='all')loadAll(false);else if(LA)LA.dead=true});
 $('stF').addEventListener('click',e=>{const b=e.target.closest('.seg button');if(!b)return;ST[b.parentElement.dataset.k]=b.dataset.v;renderStats()});
 $('stFrom').onchange=$('stTo').onchange=()=>{ST.from=$('stFrom').value;ST.to=$('stTo').value;renderStats()};
 {const ro2=new ResizeObserver(()=>{clearTimeout(window._stR);window._stR=setTimeout(drawStats,120)});ro2.observe($('stBody'))}
