@@ -24,7 +24,7 @@ let ME=(ls.get('cr_me')||'').toLowerCase();
 function who(name){const n=String(name||'Player'),own=!!ME&&n.toLowerCase()===ME;return{own,S:own?'You':n,s:own?'you':n,P:own?'Your':n+'’s',p:own?'your':n+'’s',is:own?'you’re':n+' is',v:own?'':'s'}}
 const whoU=()=>who(ls.get('cr_user')||UN);
 const nameIn=(gm,c)=>(c==='w'?gm.h.White:gm.h.Black)||(c==='w'?'White':'Black');
-let G=null,cur=0,flip=false,V=null,R=null,PZ=null,SEL=null,sample=null,UN=(ls.get('cr_user')||'').toLowerCase();
+let ONB=false,ONBK=0,ONBT='',G=null,cur=0,flip=false,V=null,R=null,PZ=null,SEL=null,sample=null,UN=(ls.get('cr_user')||'').toLowerCase();
 let TOK={dead:true},BT=null;
 const X=new Map();
 
@@ -222,43 +222,41 @@ function positional(gm,i,w){
 }
 function explainMove(gm,i){
   if(gm.ex[i])return gm.ex[i];
-  const m=gm.mv[i-1],s=m.color==='w'?1:-1,b=gm.bm[i-1],r=gm.bm[i],evA=gm.ev[i],evB=gm.ev[i-1],out=[],w=who(nameIn(gm,m.color));let cat='positional';
-  const mateFor=e=>e&&e.mate!=null&&Math.abs(e.mate)>=1?e.mate*s:null;
+  const m=gm.mv[i-1],s=m.color==='w'?1:-1,b=gm.bm[i-1],r=gm.bm[i],evA=gm.ev[i],evB=gm.ev[i-1],w=who(nameIn(gm,m.color)),opp=who(nameIn(gm,m.color==='w'?'b':'w'));let cat='positional',what='',why='',fix='';
+  const mateFor=e=>e&&e.mate!=null&&Math.abs(e.mate)>=1?e.mate*s:null,wp=e=>e?Math.round(s>0?win(e):100-win(e)):null;
+  const chance=()=>{const a=wp(evB),z=wp(evA);return a!=null&&z!=null&&a-z>=3?`${w.P} winning chances dropped from ${a}% to ${z}%.`:`The evaluation went from ${fmt(evB)} to ${fmt(evA)}.`};
+  const better=()=>{if(!b)return'';const mo=motifs(gm.fens[i-1],b.ucis[0]);return`<b>${b.san}</b>${mo.ph.length?`, which ${andList(mo.ph.slice(0,2))}`:''}. It keeps ${fmt(evB)}${b.line.length>1?`; the plan: ${b.line.slice(0,4).join(' ')}`:''}.`};
   if(mateFor(evA)!=null&&mateFor(evA)<0&&r){
     const L=r.line.slice(0,5),last=r.fens[Math.min(r.fens.length,9)-1],mateUci=r.ucis[Math.min(r.ucis.length,9)-1]||'',mp=last&&mateUci?pieceOn(last,mateUci.slice(2,4)):null,back=mp&&'rq'.includes(mp.toLowerCase())&&/[18]$/.test(mateUci.slice(2,4));
-    out.push(`This allows a forced mate in ${Math.abs(evA.mate)}${back&&Math.abs(evA.mate)<=3?', a back-rank mate':''}: ${L.join(' ')}.`);cat='mate'}
-  else if(mateFor(evB)>0&&!(mateFor(evA)>0)&&b){out.push(`${w.S} had a forced mate in ${Math.abs(evB.mate)}, starting with ${b.san} (${b.line.slice(0,5).join(' ')}).`);cat='missed-mate'}
+    what=`This allows a forced mate in ${Math.abs(evA.mate)}${back&&Math.abs(evA.mate)<=3?', a back-rank mate':''}.`;why=`${opp.S} can force checkmate: ${L.join(' ')}. Every defence fails.`;cat='mate'}
+  else if(mateFor(evB)>0&&!(mateFor(evA)>0)&&b){what=`${w.S} had a forced mate in ${Math.abs(evB.mate)} and missed it.`;why=`The game should have ended here; after ${m.san} ${opp.s} ${opp.own?'are':'is'} back in it (${fmt(evA)}).`;fix=`<b>${b.san}</b> starts the mate: ${b.line.slice(0,5).join(' ')}.`;cat='missed-mate'}
   else{
     if(r&&r.fens&&r.fens.length){
       let k=Math.min(r.fens.length,4),lost=s*(mat(gm.fens[i])-mat(r.fens[k-1]));
       if(lost<2&&r.fens.length>4&&(gm.loss[i]||0)>=10){const k2=Math.min(r.fens.length,8),l2=s*(mat(gm.fens[i])-mat(r.fens[k2-1]));if(l2>=2){k=k2;lost=l2}}
       if(lost>=2){
-        const mo=motifs(gm.fens[i],r.ucis[0],w.p),cap=firstCap(gm.fens[i],r.ucis,0),seq=r.line.slice(0,k).join(' ');
-        if(cap&&cap.to===m.to){out.push(`${w.P} ${NAME[m.piece]} on ${m.to} can simply be taken: after ${seq} ${w.is} down ${amount(lost)}.`);cat='hanging'}
-        else if(mo.kinds.length&&mo.kinds[0]!=='mate'){out.push(`It allows ${r.line[0]}, which ${mo.ph[0]}. After ${seq} ${w.is} down ${amount(lost)}.`);cat=mo.kinds[0]==='threat'?'hanging':mo.kinds[0]}
-        else if(false){out.push(`${w.P} ${NAME[m.piece]} on ${m.to} can simply be taken: after ${seq} ${w.is} down ${amount(lost)}.`);cat='hanging'}
-        else if(cap){out.push(`This leaves ${w.p} ${NAME[cap.captured]} on ${cap.to} unprotected: ${seq} wins ${amount(lost)}.`);cat='hanging'}
-        else{out.push(`After ${seq} ${w.s} lose${w.v} ${amount(lost)}.`);cat='hanging'}
+        const mo=motifs(gm.fens[i],r.ucis[0],w.p),cap=firstCap(gm.fens[i],r.ucis,0),seq=r.line.slice(0,k).join(' ');cat='hanging';
+        if(cap&&cap.to===m.to){what=`${w.S} moved ${w.own?'your':'their'} ${NAME[m.piece]} to ${m.to}, where it isn’t safe.`;why=`${opp.S} can take it without giving anything back: after ${seq} ${w.is} down ${amount(lost)}.`}
+        else if(mo.kinds.length&&mo.kinds[0]!=='mate'){what=`This allows ${r.line[0]}, which ${mo.ph[0]}.`;why=`There is no good defence: after ${seq} ${w.is} down ${amount(lost)}.`;if(mo.kinds[0]!=='threat')cat=mo.kinds[0]}
+        else if(cap){const pv={p:1,n:3,b:3,r:5,q:9}[cap.captured]||1;what=lost-pv>=2?`This leaves ${w.p} ${NAME[cap.captured]} on ${cap.to} undefended, and taking it opens up ${w.p} position.`:`This leaves ${w.p} ${NAME[cap.captured]} on ${cap.to} undefended.`;why=`${opp.S} can win it for free: ${seq}, and ${w.is} down ${amount(lost)}.`}
+        else{what=`This move loses material.`;why=`After ${seq} ${w.s} lose${w.v} ${amount(lost)} with no compensation.`}
       }
     }
-    if(!out.length&&b&&b.fens&&b.fens.length){
+    if(!what&&b&&b.fens&&b.fens.length){
       let k=Math.min(b.fens.length,4),gain=s*(mat(b.fens[k-1])-mat(gm.fens[i-1]));
       if(gain<2&&b.fens.length>4&&(gm.loss[i]||0)>=10){const k2=Math.min(b.fens.length,8),g2=s*(mat(b.fens[k2-1])-mat(gm.fens[i-1]));if(g2>=2){k=k2;gain=g2}}
       if(gain>=2){const mo=motifs(gm.fens[i-1],b.ucis[0]);
-        if(mo.kinds.length){out.push(`${w.S} missed ${b.san}, which ${andList(mo.ph.slice(0,2))}. It wins ${amount(gain)}: ${b.line.slice(0,k).join(' ')}.`);cat='missed-'+(mo.kinds[0]==='fork'?'fork':'win')}
-        else{out.push(`${w.S} missed ${b.san}, which wins ${amount(gain)}: ${b.line.slice(0,k).join(' ')}.`);cat='missed-win'}}
+        what=`${w.S} missed a chance to win ${amount(gain)}.`;why=`${opp.P} position had a weakness, and ${m.san} let it go. ${chance()}`;
+        fix=`<b>${b.san}</b>${mo.ph.length?`, which ${andList(mo.ph.slice(0,2))}`:''}. It wins ${amount(gain)}: ${b.line.slice(0,k).join(' ')}.`;cat=mo.kinds.length&&mo.kinds[0]==='fork'?'missed-fork':'missed-win'}
     }
-    if(!out.length&&r&&r.ucis&&r.ucis.length&&(gm.loss[i]||0)>=10){const mo=motifs(gm.fens[i],r.ucis[0],w.p);if(mo.kinds.length&&mo.kinds[0]!=='mate'){out.push(`It allows ${r.line[0]}, which ${mo.ph[0]}.`);cat=mo.kinds[0]==='threat'?'hanging':mo.kinds[0]}}
-    if(!out.length||(cat!=='positional'&&out.length===1&&!/down|wins|lose/.test(out[0]))){
-      const pz=positional(gm,i,w);if(pz.out.length&&cat==='positional'){out.push(...pz.out);cat=pz.cat}
-      if(b){const mo=motifs(gm.fens[i-1],b.ucis[0]);
-        out.push(mo.ph.length?`The better ${b.san} ${andList(mo.ph.slice(0,2))}, keeping ${fmt(evB)} instead of ${fmt(evA)}.`:cat==='activity'?`(${fmt(evB)} instead of ${fmt(evA)}; the engine's plan: ${b.line.slice(0,4).join(' ')}.)`:`${b.san} was stronger: ${fmt(evB)} instead of ${fmt(evA)}. The engine's plan: ${b.line.slice(0,4).join(' ')}.`)}
-      else out.push(`The position got worse: ${fmt(evB)} became ${fmt(evA)}.`);
-    }
+    if(!what&&r&&r.ucis&&r.ucis.length&&(gm.loss[i]||0)>=10){const mo=motifs(gm.fens[i],r.ucis[0],w.p);if(mo.kinds.length&&mo.kinds[0]!=='mate'){what=`This allows ${r.line[0]}, which ${mo.ph[0]}.`;why=chance();cat=mo.kinds[0]==='threat'?'hanging':mo.kinds[0]}}
+    if(!what){const pz=positional(gm,i,w);if(pz.out.length){what=pz.out.join(' ');cat=pz.cat}else{const adv=wp(evB)>=55;what=`${m.san} loses no material, but it ${adv?`gives away part of ${w.p} advantage`:`makes ${w.p} position harder to hold`}${r&&r.line[0]?`: ${opp.p} strongest reply is ${r.line[0]}`:''}.`}why=chance()}
   }
-  if(gm.cl[i]==='miss')out.push('The opponent had just gone wrong, and this move let them off the hook.');
-  if(press(gm,i))out.push(`${w.S} had only ${tStr(before(gm,i))} on the clock.`);
-  return gm.ex[i]={text:out.join(' '),cat};
+  if(!fix)fix=better();
+  if(gm.cl[i]==='miss')why+=` ${opp.S} had just gone wrong, and this move let ${opp.own?'you':'them'} off the hook.`;
+  const note=press(gm,i)?`${w.S} had only ${tStr(before(gm,i))} on the clock.`:'';
+  const strip=x=>x.replace(/<[^>]+>/g,'');
+  return gm.ex[i]={text:[what,why,fix?'Better was '+strip(fix):'',note].filter(Boolean).join(' '),cat,what,why,fix,note};
 }
 
 /* ---------- analysis core ---------- */
@@ -280,18 +278,18 @@ async function analyzeGm(gm,pre,tok,onStep){
   gm.done=true;return true;
 }
 function meta(gm){
-  const me=gm.me,accs={w:[],b:[]},cnt={},ph={o:0,m:0,e:0},cats={},pz=[];let tp=0,errs=0;
+  const me=gm.me,accs={w:[],b:[]},cnt={},ph={o:0,m:0,e:0},pa={o:[0,0],m:[0,0],e:[0,0]},cats={},pz=[];let tp=0,errs=0;
   Object.keys(CL).forEach(k=>cnt[k]=0);
   for(let i=1;i<=gm.mv.length;i++){
-    const l=gm.loss[i],col=gm.mv[i-1].color;if(l!=null&&!gm.book[i])accs[col].push(accOf(l));
+    const l=gm.loss[i],col=gm.mv[i-1].color;if(l!=null&&!gm.book[i]){accs[col].push(accOf(l));if(col===me){const q=pa[phase(gm,i)];q[0]+=accOf(l);q[1]++}}
     if(col!==me||!gm.cl[i])continue;cnt[gm.cl[i]]++;
-    if(BIG.includes(gm.cl[i])&&gm.bm[i-1]){errs++;ph[phase(gm,i)]++;if(press(gm,i))tp++;const x=explainMove(gm,i);cats[x.cat]=(cats[x.cat]||0)+1;
-      pz.push({fen:gm.fens[i-1],best:gm.bm[i-1].uci,bs:gm.bm[i-1].san,pv:(gm.bm[i-1].ucis||[]).slice(0,8),pl:gm.mv[i-1].san,ev:gm.ev[i-1],loss:Math.round(l),cl:gm.cl[i],n:Math.ceil(i/2)+(col==='w'?'.':'...'),vs:me==='w'?gm.h.Black:gm.h.White})}
+    if(BIG.includes(gm.cl[i])&&gm.bm[i-1]){errs++;const P=phase(gm,i);ph[P]++;const tpx=press(gm,i);if(tpx)tp++;const x=explainMove(gm,i);cats[x.cat]=(cats[x.cat]||0)+1;
+      pz.push({fen:gm.fens[i-1],best:gm.bm[i-1].uci,bs:gm.bm[i-1].san,pv:(gm.bm[i-1].ucis||[]).slice(0,8),pl:gm.mv[i-1].san,ev:gm.ev[i-1],loss:Math.round(l),cl:gm.cl[i],cat:x.cat,ph:P,tp:tpx?1:0,n:Math.ceil(i/2)+(col==='w'?'.':'...'),vs:me==='w'?gm.h.Black:gm.h.White})}
   }
   const r=gm.h.Result,res=r==='1/2-1/2'?'draw':r==='1-0'?(me==='w'?'won':'lost'):r==='0-1'?(me==='b'?'won':'lost'):'?';
   const d=(gm.h.UTCDate||gm.h.Date||'').replace(/\./g,'-'),t=Date.parse(d+'T'+(gm.h.UTCTime||'12:00:00')+'Z');
   const myElo=+(me==='w'?gm.h.WhiteElo:gm.h.BlackElo)||0,myN=accs[me].length,ga=gameAcc(gm,me)??avg(accs[me]),go=gameAcc(gm,me==='w'?'b':'w')??avg(accs[me==='w'?'b':'w']);
-  return{gr:gameRating(ga,myN,myElo),elo:myElo,me,user:((me==='w'?gm.h.White:gm.h.Black)||'').toLowerCase(),vs:me==='w'?gm.h.Black:gm.h.White,date:isNaN(t)?Date.now():t,opening:gm.opening||'',acc:ga,oacc:go,cnt,ph,tp,errs,cats,pz,res,plies:gm.mv.length};
+  return{gr:gameRating(ga,myN,myElo),elo:myElo,me,user:((me==='w'?gm.h.White:gm.h.Black)||'').toLowerCase(),vs:me==='w'?gm.h.Black:gm.h.White,date:isNaN(t)?Date.now():t,opening:gm.opening||'',acc:ga,oacc:go,cnt,ph,pa,tp,errs,cats,pz,res,plies:gm.mv.length};
 }
 async function save(gm,pre){gm.meta=meta(gm);await DB.put({k:gm.key,v:ENG,pre,ev:gm.ev,bm:gm.bm.map(b=>b?{u:b.uci,p:b.ucis,e2:b.e2}:null),meta:gm.meta,t:Date.now()})}
 function loadInto(gm,rec){
@@ -398,7 +396,7 @@ function evalX(fen){
 /* ---------- retry / puzzles ---------- */
 const solvedKey=r=>r.k0||hash(r.fen+r.best);
 function solvedSet(){try{return new Set(JSON.parse(ls.get('bz_solved')||'[]'))}catch(e){return new Set()}}
-function markSolved(r){const s=solvedSet();s.add(solvedKey(r));ls.set('bz_solved',JSON.stringify([...s].slice(-2000)))}
+function markSolved(r){const s=solvedSet();if(!s.has(solvedKey(r)))try{const L=JSON.parse(ls.get('fz_pzlog')||'[]');L.push(Date.now());ls.set('fz_pzlog',JSON.stringify(L.slice(-500)))}catch(e){}s.add(solvedKey(r));ls.set('bz_solved',JSON.stringify([...s].slice(-2000)))}
 function buildLine(fen,pv){
   const c=new Chess(fen),out=[];if(!pv||!pv.length)return out;
   const mv0=c.move({from:pv[0].slice(0,2),to:pv[0].slice(2,4),promotion:pv[0][4]});if(!mv0)return out;out.push(pv[0]);let users=1;
@@ -443,13 +441,15 @@ async function checkRetry(r,mv){
   if(R===r){drawBoard();moveCard()}
 }
 function retryAt(i){const b=G.bm[i-1];R={player:nameIn(G,G.mv[i-1].color),fen:G.fens[i-1],best:b.uci,bs:b.san,pv:b.ucis,pl:G.mv[i-1].san,cl:G.cl[i],ev:G.ev[i-1],tries:0,src:'game',i};V=null;SEL=null;prepPuzzle(R);drawBoard();moveCard()}
-async function startPuzzles(){
-  const recs=(await DB.all()).filter(r=>r.meta&&r.meta.user===UN).sort((a,b)=>b.meta.date-a.meta.date),done=solvedSet(),list=[];
+async function startPuzzles(wk,max){
+  const recs=(await DB.all()).filter(r=>r.meta&&r.meta.user===UN).sort((a,b)=>b.meta.date-a.meta.date),done=solvedSet();let list=[];
   for(const r of recs)for(const p of r.meta.pz)if(!done.has(solvedKey(p)))list.push({...p,player:ls.get('cr_user')||r.meta.user});
+  if(wk&&WK[wk]){const f=list.filter(WK[wk].pz);if(f.length)list=f}
   if(!list.length){$('insMsg').textContent='No unsolved mistakes yet. Analyze more games first.';return}
   list.sort((a,b)=>b.loss-a.loss);
-  PZ={list:list.slice(0,60),k:0};G=null;V=null;showScreen('rev');loadPuzzle();
+  PZ={list:list.slice(0,max||60),k:0,wk};G=null;V=null;showScreen('rev');loadPuzzle();
 }
+async function planStart(){const b=document.querySelector('#insBody [data-wk]');startPuzzles(b?b.dataset.wk:null,15)}
 function loadPuzzle(){
   const p=PZ.list[PZ.k];R={...p,tries:0,src:'pz'};flip=stmOf(p.fen)<0;sqFlip=null;SEL=null;prepPuzzle(R);
   $('plTop').innerHTML=`<span>Practice · ${PZ.k+1} of ${PZ.list.length}</span><small>${esc(CL[p.cl][0])}</small>`;
@@ -481,18 +481,19 @@ function moveCard(){
     else s+=`<p class="how">Engine line. Step through it with ◀ ▶, swipe the board, or move a piece to try your own idea.</p>`;
     el.innerHTML=s+`<div class="acts"><button id="vBack">Back to game</button></div>`;return;
   }
+  if(!cur&&ONB){el.innerHTML=`<h2>Reviewing ${esc(who(nameIn(G,G.me)).own?'your':who(nameIn(G,G.me)).P)} latest game</h2><p>Ferzly is checking every move. When it’s done, it jumps straight to the move that cost the most and explains what went wrong.</p><p class="how">This first review uses quick analysis so it finishes fast. You can change the depth under Options.</p>`;return}
   if(!cur){el.innerHTML=`<h2>Start position</h2>${G.opening?`<p>Opening: <b>${esc(G.opening)}</b>${G.eco?' ('+esc(G.eco)+')':''}</p>`:''}<p>${G.done&&G.bm[0]?'Engine best: <b>'+esc(G.bm[0].san)+'</b>':'Use the arrows, swipe the board, tap a move, or move a piece to explore.'}</p><div class="acts">${vb(0,'Engine line from the start','Show engine line')}</div>`;return}
   const m=G.mv[cur-1],c=G.cl[cur],n=Math.ceil(cur/2)+(m.color==='w'?'. ':'... '),mine=m.color===G.me,b=G.bm[cur-1];
-  let s=`<h2>${esc(n+m.san)}${c&&CL[c]?`<span class="tag" style="background:${CL[c][1]}">${CL[c][2]} ${CL[c][0]}</span>`:''}</h2>`;
+  let s=(ONBK===cur?`<p class="tip" style="margin-top:0">${(()=>{const y=who(nameIn(G,G.me));return ONBT==='opp'?`<b>No mistakes from ${y.own?'you':esc(y.S)} this game. Well played.</b> This is where ${y.own?'your':'the'} opponent went wrong.`:ONBT==='small'?`<b>No serious mistakes this game.</b> This was ${y.own?'your':esc(y.p)} least accurate move.`:`<b>${y.own?'Your':'The'} costliest move this game.</b> Here’s what went wrong and what to play instead.`})()}</p>`:'')+`<h2>${esc(n+m.san)}${c&&CL[c]?`<span class="tag" style="background:${CL[c][1]}">${CL[c][2]} ${CL[c][0]}</span>`:''}</h2>`;
   s+=`<p>Eval after move: <b>${fmt(G.ev[cur])}</b>${G.loss[cur]!=null&&G.loss[cur]>=1?` · ${esc(who(nameIn(G,m.color)).S)} lost ${G.loss[cur].toFixed(0)}% winning chance`:''}</p>`;
   if(G.spent[cur]!=null)s+=`<p class="clk${press(G,cur)?' hot':''}">⏱ Took ${secs(G.spent[cur])} · ${tStr(G.clk[cur])} left${press(G,cur)?' · under time pressure':''}</p>`;
   if(c&&DESC[c])s+=`<p>${DESC[c]}</p>`;
   if(c==='book'&&G.opening&&cur<=G.book.length)s+=`<p class="how">${esc(G.opening)}</p>`;
   let a='';
-  if(b&&c&&!['best','brilliant','great','book'].includes(c)){s+=`<p>Best was <b style="color:var(--go)">${esc(b.san)}</b> (${fmt(G.ev[cur-1])})</p>`;a+=vb(cur-1,`Best line instead of ${m.san}`,`Why ${b.san} is best`)}
+  if(b&&c&&!['best','brilliant','great','book'].includes(c)){if(!(ERR.includes(c)&&G.bm[cur]))s+=`<p>Best was <b style="color:var(--go)">${esc(b.san)}</b> (${fmt(G.ev[cur-1])})</p>`;a+=vb(cur-1,`Best line instead of ${m.san}`,ERR.includes(c)?`Play out ${b.san}`:`Why ${b.san} is best`)}
   if(c&&ERR.includes(c)){
-    if(b&&G.bm[cur])s+=`<p class="why"><b>Why:</b> ${esc(explainMove(G,cur).text)}</p>`;
-    a+=vb(cur,`What ${m.san} allows`,'Show their best reply');
+    if(b&&G.bm[cur]){const x=explainMove(G,cur);s+=`<div class="coach"><div><h4>What happened</h4><p>${esc(x.what)}</p></div><div><h4>Why it’s a mistake</h4><p>${esc(x.why)}</p></div>${x.fix?`<div class="fx"><h4>Better was</h4><p>${x.fix.replace(/<b>([^<]*)<\/b>/g,(_,t)=>`<b style="color:var(--go)">${esc(t)}</b>`).replace(/^([^<]*)$/,t=>esc(t))}</p></div>`:''}${x.note?`<p class="clk hot">⏱ ${esc(x.note)}</p>`:''}</div>`}
+    a+=vb(cur,`What ${m.san} allows`,'See how it’s punished');
     if(mine&&b)a+=`<button id="rTry">↻ Retry this move</button>`;
   }else if(c)a+=vb(cur,`Follow-up after ${m.san}`,'Show the follow-up');
   if(sample&&c&&ERR.includes(c))a+=`<button id="exBtn">Ask Claude to explain</button>`;
@@ -592,24 +593,27 @@ async function start(txt,demo,user,ply){
   if(parseLink(txt)&&!/\d\.\s*[a-hNBRQKO]/.test(txt)){await openLink(txt,user||ls.get('cr_user')||'',ply);return}
   const gm=parse(txt);
   if(!gm){$('err').textContent="Couldn't read that PGN. Make sure you copied the whole thing, including the moves.";return}
-  if(BT){BT.dead=true;BT=null;stopEngine();$('batchBtn').textContent=`Analyze ${whoU().p} last 20 games`}
+  if(BT){BT.dead=true;BT=null;stopEngine();$('batchBtn').textContent=`Analyze ${whoU().p} next 20 games`}
   TOK.dead=true;stopEngine();
   if(!demo)ls.set('cr_pgn',txt);ls.set('cr_depth',$('depth').value);
   await openP;bookify(gm);
   gm.me=meOf(gm,user!=null?user:UN);
-  G=gm;cur=0;sqFlip=null;V=null;R=null;PZ=null;SEL=null;flip=G.me==='b';
+  G=gm;cur=0;ONBK=0;sqFlip=null;V=null;R=null;PZ=null;SEL=null;flip=G.me==='b';
   showScreen('rev');$('coachCard').hidden=true;$('coach').textContent='';
   const rec=await DB.get(gm.key);
   if(rec&&rec.v===ENG){loadInto(G,rec);G.meta=rec.meta;players();summary();show();$('prog').hidden=true;if(sample)$('coachCard').hidden=false;countUp();if(ply)go(+ply);return}
   players();summary();show();if(ply)go(+ply);analyze();
 }
 async function analyze(){
-  const tok=TOK={dead:false},pk=$('depth').value,pre=PRE[pk]||PRE.s,gm=G,t0=Date.now();let did=0;
+  const tok=TOK={dead:false},pk=ONB?'q':$('depth').value,pre=PRE[pk]||PRE.s,gm=G,t0=Date.now();let did=0;
   $('prog').hidden=false;$('stopBtn').disabled=false;$('ptxt').textContent='Loading engine…';$('pfill').style.width='0';
   const ok=await analyzeGm(gm,pre,tok,(i,n)=>{did++;const el=(Date.now()-t0)/did*(n-i-1)/1000;
     $('pfill').style.width=((i+1)/n*100)+'%';$('ptxt').textContent=`Analyzing position ${i+1} of ${n}`+(i+1<n?` · about ${el<60?Math.ceil(el)+' s':Math.ceil(el/60)+' min'} left`:'');if(G===gm)paint(i)});
   if(!ok||G!==gm)return;
   $('prog').hidden=true;summary();show();countUp();if(sample)$('coachCard').hidden=false;
+  if(ONB){ONB=false;const worst=(mine,set)=>{let k=0,mx=0;for(let i=1;i<=gm.mv.length;i++)if((gm.mv[i-1].color===gm.me)===mine&&set.includes(gm.cl[i])&&(gm.loss[i]||0)>mx){mx=gm.loss[i];k=i}return k};
+    let k=worst(true,BIG),kind='mine';if(!k){k=worst(true,ERR);kind='small'}if(!k){k=worst(false,ERR);kind='opp'}
+    if(k){ONBK=k;ONBT=kind;go(k)}}
   if(gm.mv.length>=6)save(gm,pk).then(()=>{if(UN)renderIns()});
 }
 
@@ -709,7 +713,7 @@ async function loadAll(auto){
 async function findGames(){
   const u=$('user').value.trim();if(!u){$('err').textContent=PLAT==='cc'?'Type a chess.com username, or tap a player below.':'Type a lichess username.';return}
   if(parseLink(u)){$('user').value=ls.get('cr_user')||'';await openLink(u,ls.get('cr_user')||'');return}
-  $('err').textContent='';ls.set('cr_user',u);UN=u.toLowerCase();GAMES=[];ARCH=[];ALLV=false;if(LA){LA.dead=true;LA=null}bgMsg('');Object.assign(F,{q:'',exact:'',tc:'',res:'',col:'',open:'',end:'',rated:'',elo:'',an:'',sort:'new'});$('oppQ').value='';['fEnd','fRated','fElo','fAn'].forEach(id=>$(id).value='');$('fSort').value='new';SHOW=40;$('games').innerHTML='';$('gstat').textContent='Looking up '+u+'…';$('findBtn').disabled=true;
+  $('err').textContent='';ls.set('cr_user',u);UN=u.toLowerCase();if($('isMe').checked&&!parseLink(u)){ME=UN;ls.set('cr_me',ME)}const firstRun=!ls.get('fz_onb');GAMES=[];ARCH=[];ALLV=false;if(LA){LA.dead=true;LA=null}bgMsg('');Object.assign(F,{q:'',exact:'',tc:'',res:'',col:'',open:'',end:'',rated:'',elo:'',an:'',sort:'new'});$('oppQ').value='';['fEnd','fRated','fElo','fAn'].forEach(id=>$(id).value='');$('fSort').value='new';SHOW=40;$('games').innerHTML='';$('gstat').textContent='Looking up '+u+'…';$('findBtn').disabled=true;
   try{
     if(PLAT==='li'){const r=await fetch('https://lichess.org/api/user/'+encodeURIComponent(UN));if(r.status===404){$('gstat').textContent='No lichess player called '+u+'.';$('findBtn').disabled=false;return}if(!r.ok)throw new Error(r.status);ARCH=[{until:0}]}
     else{const r=await fetch('https://api.chess.com/pub/player/'+encodeURIComponent(UN)+'/games/archives');
@@ -718,6 +722,7 @@ async function findGames(){
     ARCH=((await r.json()).archives||[]).slice().reverse()}
     if(!ARCH.length){$('gstat').textContent=u+' has no games yet.';$('findBtn').disabled=false;return}
     await loadMore();
+    if(firstRun&&GAMES.length){ls.set('fz_onb','1');const g=GAMES.slice().sort((a,b)=>b.end_time-a.end_time)[0];$('findBtn').disabled=false;if(ARCH.length)loadAll(true);updStar();ONB=true;start(g.pgn);return}
     if(ARCH.length)loadAll(true);else bgMsg(`Full history loaded: ${GAMES.length} games.`);
     updStar();
   }catch(e){$('gstat').textContent="Couldn't reach '+(PLAT==='cc'?'chess.com':'lichess')+' from here. Inside Claude, username search is blocked: open hesamrezaeii.github.io/chess-review, or paste a PGN below."}
@@ -726,44 +731,68 @@ async function findGames(){
 
 /* ---------- insights ---------- */
 const bar=(parts)=>`<div class="bar">${parts.map(([v,c])=>`<i style="width:${v}%;background:${c}"></i>`).join('')}</div>`;
+const WK={
+  hang:{t:'Hanging pieces',d:'Pieces left where they can be taken for free.',cats:['hanging'],train:'Before every move, check: can anything of mine be taken?',pz:p=>p.cat==='hanging'},
+  walk:{t:'Walking into tactics',d:'Forks, pins, skewers and mating attacks that could have been seen coming.',cats:['fork','pin','skewer','discovered','mate'],train:'Ask what your opponent’s most forcing reply is: checks, captures, threats.',pz:p=>['fork','pin','skewer','discovered','mate'].includes(p.cat)},
+  miss:{t:'Missed tactical chances',d:'Moments where a winning move was on the board.',cats:['missed-win','missed-fork','missed-mate'],train:'When the opponent just moved, look for checks, captures and forks first.',pz:p=>/^missed/.test(p.cat)},
+  time:{t:'Time pressure mistakes',d:'Errors made with little time on the clock.',train:'Spend less time in the opening; save time for the critical moments.',pz:p=>p.tp},
+  pos:{t:'Positional drift',d:'No material lost, but the position slowly got worse: passive pieces, a weak king, poor pawns.',cats:['positional','activity','development','pawns','king-safety'],train:'Each move, ask which piece is worst placed and improve it.',pz:p=>['positional','activity','development','pawns','king-safety'].includes(p.cat)},
+  end:{t:'Endgames',d:'Accuracy drops once most pieces are traded.',train:'Practise your endgame mistakes and basic king-and-pawn endings.',pz:p=>p.ph==='e'}};
+async function upgradeMeta(recs){
+  if(!GAMES.length)return 0;const by=new Map(GAMES.map(g=>[keyOf(g),g]));let n=0;
+  for(const r of recs){if(r.meta.pa||n>=40)continue;const g=by.get(r.k);if(!g)continue;
+    try{const gm=parse(g.pgn);if(!gm)continue;gm.me=r.meta.me;bookify(gm);loadInto(gm,r);r.meta={...meta(gm),date:r.meta.date};await DB.put(r);n++}catch(e){}}
+  return n;
+}
 async function renderIns(){
   const el=$('ins');if(!GAMES.length&&!UN){el.hidden=true;return}
-  const recs=(await DB.all()).filter(r=>r.meta&&r.meta.user===UN);
+  let recs=(await DB.all()).filter(r=>r.meta&&r.meta.user===UN);
   if(!GAMES.length&&!recs.length){el.hidden=true;return}
-  el.dataset.on='1';if(!$('rev').hidden)return;el.hidden=false;
+  el.dataset.on='1';if(!$('rev').hidden||!$('stats').hidden)return;el.hidden=false;
+  if(!el._up&&recs.some(r=>!r.meta.pa)){el._up=1;if(await upgradeMeta(recs))recs=(await DB.all()).filter(r=>r.meta&&r.meta.user===UN)}
   $('insWho').textContent=ls.get('cr_user')||UN;
-  let h=`<div class="acts" style="margin-top:0"><button class="go" id="stOpen">Open full statistics</button></div>`;const u=whoU();$('batchBtn').textContent=BT?'Stop':`Analyze ${u.p} last 20 games`;
-  if(GAMES.length){
-    const rs=GAMES.map(g=>({r:gres(g),w:isW(g),op:famOf(g)})),n=rs.length,pct=(a,f)=>a.length?Math.round(a.filter(f).length/a.length*100):0;
-    const sc=a=>a.length?Math.round(a.reduce((s,x)=>s+(x.r==='won'?1:x.r==='draw'?.5:0),0)/a.length*100):0;
-    const wh=rs.filter(x=>x.w),bl=rs.filter(x=>!x.w);
-    h+=`<div class="tiles"><div class="tile"><b>${n}</b><span>games loaded</span></div><div class="tile"><b>${pct(rs,x=>x.r==='won')}%</b><span>won</span></div><div class="tile"><b>${sc(wh)}%</b><span>score as White</span></div><div class="tile"><b>${sc(bl)}%</b><span>score as Black</span></div></div>`;
-    const by={};rs.forEach(x=>{if(!x.op)return;(by[x.op]=by[x.op]||[]).push(x)});
-    const top=Object.entries(by).sort((a,b)=>b[1].length-a[1].length).slice(0,6);
-    if(top.length)h+=`<h3>${esc(u.P)} openings</h3><div class="rows">${top.map(([k,a])=>{const w=pct(a,x=>x.r==='won'),d=pct(a,x=>x.r==='draw');return`<div class="br"><span>${esc(k)} <small>${a.length} game${a.length>1?'s':''} · ${sc(a)}% score</small></span>${bar([[w,'var(--go)'],[d,'#7c8a80'],[100-w-d,'var(--acc)']])}</div>`}).join('')}</div><p class="how">Green won, grey drawn, red lost.</p>`;
-  }
+  const u=whoU();$('batchBtn').textContent=BT?'Stop':recs.length?`Analyze ${u.p} next 20 games`:`Build ${u.own?'my':esc(u.p)} chess profile`;$('batchBtn').className=recs.length?'':'go';
+  let h='';
   if(recs.length){
     const M=recs.map(r=>r.meta).sort((a,b)=>a.date-b.date),n=M.length,sum=f=>M.reduce((s,m)=>s+f(m),0);
-    const errs=sum(m=>m.errs),ph={o:sum(m=>m.ph.o),m:sum(m=>m.ph.m),e:sum(m=>m.ph.e)},tp=sum(m=>m.tp),cats={};
-    M.forEach(m=>Object.entries(m.cats).forEach(([k,v])=>cats[k]=(cats[k]||0)+v));
-    const accs=M.map(m=>m.acc).filter(x=>x!=null),pz=M.reduce((s,m)=>s+m.pz.length,0),solved=solvedSet(),open=M.reduce((s,m)=>s+m.pz.filter(p=>!solved.has(solvedKey(p))).length,0);
-    const blund=sum(m=>m.cnt.blunder||0);
-    h+=`<h3>From ${n} analyzed game${n>1?'s':''}</h3><div class="tiles"><div class="tile"><b>${accs.length?avg(accs).toFixed(1):'–'}</b><span>average accuracy</span></div><div class="tile"><b>${(()=>{const g=M.map(m=>m.gr).filter(Boolean);return g.length?Math.round(avg(g)):'–'})()}</b><span>average game rating</span></div><div class="tile"><b>${(blund/n).toFixed(1)}</b><span>blunders per game</span></div><div class="tile"><b>${(errs/n).toFixed(1)}</b><span>mistakes or worse per game</span></div><div class="tile"><b>${errs?Math.round(tp/errs*100):0}%</b><span>of them in time trouble</span></div></div>`;
+    const errs=sum(m=>m.errs),tp=sum(m=>m.tp),cats={};M.forEach(m=>Object.entries(m.cats).forEach(([k,v])=>cats[k]=(cats[k]||0)+v));
+    const accs=M.map(m=>m.acc).filter(x=>x!=null),solved=solvedSet(),allPz=M.flatMap(m=>m.pz),open=allPz.filter(p=>!solved.has(solvedKey(p)));
+    const PA={o:[0,0],m:[0,0],e:[0,0]};M.forEach(m=>m.pa&&['o','m','e'].forEach(k=>{PA[k][0]+=m.pa[k][0];PA[k][1]+=m.pa[k][1]}));
+    const pac=k=>PA[k][1]>=8?PA[k][0]/PA[k][1]:null,phs=[['Opening','o'],['Middlegame','m'],['Endgame','e']];
+    // weaknesses ranked by share of errors
+    const cnt={};for(const[k,w]of Object.entries(WK))if(w.cats)cnt[k]=w.cats.reduce((s,c)=>s+(cats[c]||0),0);
+    cnt.time=tp;
+    const pv=phs.map(([,k])=>pac(k)).filter(x=>x!=null),eA=pac('e');
+    if(eA!=null&&pv.length>1&&eA<=Math.min(...pv)&&Math.max(...pv)-eA>=4)cnt.end=Math.max(1,Math.round(errs*.2));
+    const top=Object.entries(cnt).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).slice(0,3);
+    const rel=n<5?`Based on ${n} game${n>1?'s':''}: analyze more for a reliable profile (20+ is best).`:`Based on ${n} analyzed games.`;
+    h+=`<div class="prof"><p class="how">${rel}</p>
+    <div class="tiles">${phs.map(([l,k])=>{const v=pac(k);return`<div class="tile"><b style="color:${v==null?'var(--mut)':v>=85?'var(--go)':v>=75?'#e0a800':'var(--acc)'}">${v==null?'–':Math.round(v)+'%'}</b><span>${l} accuracy${v==null?' · not enough moves yet':''}</span></div>`}).join('')}<div class="tile"><b>${accs.length?avg(accs).toFixed(1):'–'}</b><span>overall accuracy</span></div><div class="tile"><b>${(errs/n).toFixed(1)}</b><span>mistakes per game</span></div></div>`;
+    if(top.length){
+      h+=`<h3>${esc(u.P)} ${top.length===1?'biggest weakness':top.length+' biggest weaknesses'}</h3><ol class="wk">${top.map(([k,v],x)=>{const w=WK[k],np=open.filter(w.pz).length;return`<li><div><b>${esc(w.t)}</b><small>${k==='end'?'lowest accuracy of all phases':`${v} of ${errs} mistakes · ${Math.round(v/errs*100)}%`}</small><p>${esc(w.d)}</p><p class="how">💡 ${esc(w.train)}</p></div>${np?`<button class="${x===0?'go':''}" data-wk="${k}">Train (${np})</button>`:''}</li>`}).join('')}</ol>`;
+      const t0=top[0][0],t1=top[1]&&top[1][0],n0=Math.min(10,open.filter(WK[t0].pz).length),n1=t1?Math.min(5,open.filter(WK[t1].pz).length):0;
+      const done7=(()=>{try{return JSON.parse(ls.get('fz_pzlog')||'[]').filter(t=>t>Date.now()-7*864e5).length}catch(e){return 0}})();
+      h+=`<div class="plan"><h3>${esc(u.own?'Your':u.P)} training plan · 15 minutes a day</h3><ol>${n0?`<li>${n0} puzzle${n0>1?'s':''} from ${esc(u.p)} own <b>${esc(WK[t0].t.toLowerCase())}</b></li>`:''}${n1?`<li>${n1} puzzle${n1>1?'s':''} on <b>${esc(WK[t1].t.toLowerCase())}</b></li>`:''}<li>Review ${esc(u.p)} latest loss with the move-by-move coach</li></ol>
+      <div class="acts"><button class="go" id="planBtn"${n0?'':' disabled'}>Start today’s training</button></div><p class="how">${done7} puzzle${done7===1?'':'s'} solved in the last 7 days · ${open.length} of ${allPz.length} mistakes still to fix</p></div>`;
+    }else h+=`<p class="tip">No serious mistakes found in these games. Analyze more games to find what to work on.</p>`;
     if(accs.length>1){const w=300,H=60,mn=Math.min(...accs)-5,mx=Math.max(...accs)+5,p=accs.map((a,i)=>`${(i/(accs.length-1)*w).toFixed(1)},${(H-(a-mn)/(mx-mn)*H).toFixed(1)}`).join(' ');
-      h+=`<p class="how">Accuracy, oldest to newest game</p><svg class="spark" viewBox="0 0 ${w} ${H}" preserveAspectRatio="none"><polyline points="${p}" fill="none" stroke="#3ccf7e" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>`}
-    if(errs){const mx=Math.max(ph.o,ph.m,ph.e,1);
-      h+=`<h3>Where ${esc(u.s)} go${u.v} wrong</h3><div class="rows">${[['Opening','o'],['Middlegame','m'],['Endgame','e']].map(([l,k])=>`<div class="br"><span>${l} <small>${ph[k]} error${ph[k]===1?'':'s'}</small></span>${bar([[ph[k]/mx*100,'var(--acc)']])}</div>`).join('')}</div>`;
-      const cs=Object.entries(cats).sort((a,b)=>b[1]-a[1]),cm=cs.length?cs[0][1]:1;
-      h+=`<h3>What kind of errors</h3><div class="rows">${cs.map(([k,v])=>`<div class="br"><span>${esc(CATS[k]||k)} <small>${v}</small></span>${bar([[v/cm*100,'#ff9f3a']])}</div>`).join('')}</div>`;
-      const wk=cs[0];if(wk)h+=`<p class="tip"><b>Biggest leak:</b> ${esc((CATS[wk[0]]||wk[0]).toLowerCase())}, ${Math.round(wk[1]/errs*100)}% of ${esc(u.p)} errors. ${ph.e>=ph.o&&ph.e>=ph.m?'Most of them happen in the endgame.':ph.o>=ph.m?'Most of them happen in the opening.':'Most of them happen in the middlegame.'}</p>`;
-    }
-    h+=`<div class="acts"><button class="go" id="pzBtn"${open?'':' disabled'}>Practice ${u.own?'my':esc(u.p)} mistakes (${open})</button></div>`;
-  }else h+=`<p class="how">Analyze a few games to see ${esc(u.p)} accuracy, where ${esc(u.s)} make${u.v} mistakes, and to practise them as puzzles.</p>`;
+      h+=`<p class="how">Accuracy, oldest to newest analyzed game</p><svg class="spark" viewBox="0 0 ${w} ${H}" preserveAspectRatio="none"><polyline points="${p}" fill="none" stroke="#3ccf7e" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>`}
+    h+=`<div class="acts"><button id="pzBtn"${open.length?'':' disabled'}>Practise all ${u.own?'my':esc(u.p)} mistakes (${open.length})</button></div></div>`;
+  }else h+=`<div class="prof cta"><p><b>Find out what’s really costing ${esc(u.own?'you':u.S)} games.</b> Ferzly analyzes ${esc(u.p)} last 20 games and builds a profile: accuracy in the opening, middlegame and endgame, the 3 biggest weaknesses, and a daily training plan from ${esc(u.p)} own mistakes.</p><p class="how">Takes about 10 minutes. Keep the page open.</p></div>`;
+  if(GAMES.length){
+    const rs=GAMES.map(g=>({r:gres(g),w:isW(g),op:famOf(g)})),pct=(a,f)=>a.length?Math.round(a.filter(f).length/a.length*100):0;
+    const sc=a=>a.length?Math.round(a.reduce((s,x)=>s+(x.r==='won'?1:x.r==='draw'?.5:0),0)/a.length*100):0;
+    const by={};rs.forEach(x=>{if(!x.op)return;(by[x.op]=by[x.op]||[]).push(x)});
+    const top=Object.entries(by).sort((a,b)=>b[1].length-a[1].length).slice(0,5);
+    h+=`<details class="more2"><summary>Results and openings</summary><div class="tiles"><div class="tile"><b>${rs.length}</b><span>games loaded</span></div><div class="tile"><b>${pct(rs,x=>x.r==='won')}%</b><span>won</span></div><div class="tile"><b>${sc(rs.filter(x=>x.w))}%</b><span>score as White</span></div><div class="tile"><b>${sc(rs.filter(x=>!x.w))}%</b><span>score as Black</span></div></div>`;
+    if(top.length)h+=`<div class="rows" style="margin-top:12px">${top.map(([k,a])=>{const w=pct(a,x=>x.r==='won'),d=pct(a,x=>x.r==='draw');return`<div class="br"><span>${esc(k)} <small>${a.length} game${a.length>1?'s':''} · ${sc(a)}% score</small></span>${bar([[w,'#338ced'],[d,'#56625c'],[100-w-d,'#eb6263']])}</div>`}).join('')}</div><p class="how">Blue won, grey drawn, red lost.</p>`;
+    h+=`<div class="acts"><button id="stOpen">Open full statistics</button></div></details>`;
+  }
   $('insBody').innerHTML=h;if(!ALLV&&GAMES.length)renderDash();
 }
 async function batch(){
   const btn=$('batchBtn');
-  if(BT){BT.dead=true;BT=null;stopEngine();btn.textContent=`Analyze ${whoU().p} last 20 games`;$('insMsg').textContent='Stopped.';return}
+  if(BT){BT.dead=true;BT=null;stopEngine();btn.textContent=`Analyze ${whoU().p} next 20 games`;$('insMsg').textContent='Stopped. The games analyzed so far are in the profile.';renderIns();return}
   if(!GAMES.length){$('insMsg').textContent='Find games first.';return}
   const keys=new Set((await DB.all()).map(r=>r.k)),todo=[];
   await openP;
@@ -775,7 +804,7 @@ async function batch(){
     const ok=await analyzeGm(gm,PRE.q,tok,()=>{pos++;const el=(Date.now()-t0)/pos*(total-pos)/60000;$('insMsg').textContent=`Analyzing game ${done+1} of ${todo.length} · about ${el<1?'<1':Math.ceil(el)} min left. Keep this page open.`});
     if(!ok)return;await save(gm,'q');done++;renderIns();renderGames();
   }
-  BT=null;btn.textContent=`Analyze ${whoU().p} last 20 games`;$('insMsg').textContent=`Done: ${done} games analyzed.`;
+  BT=null;renderIns();$('insMsg').textContent=`Done: ${done} games analyzed. Your profile is updated.`;
 }
 
 /* ---------- Claude-only AI ---------- */
@@ -881,7 +910,7 @@ async function doShare(kind){
 /* ---------- platforms: chess.com + lichess, and game links ---------- */
 let PLAT=ls.get('fz_plat')||'cc';
 function setPlat(p){PLAT=p;ls.set('fz_plat',p);document.querySelectorAll('#plat button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
-  $('starsWrap').hidden=p!=='cc';$('userL').textContent=p==='cc'?'chess.com username':'lichess username'}
+  $('starsWrap').hidden=p!=='cc';$('userL').textContent=p==='cc'?'Your chess.com username':'Your lichess username';$('user').placeholder=p==='cc'?'e.g. Hikaru':'e.g. DrNykterstein'}
 const LI_DRAW={stalemate:'stalemate'};
 function liMap(j){
   const P=j.players||{},nm=x=>x&&x.user&&x.user.name||(x&&x.aiLevel?'Stockfish level '+x.aiLevel:'Anonymous');
@@ -1203,9 +1232,9 @@ $('depth').value=ls.get('cr_depth')||'s';
 $('isMe').checked=!!$('user').value&&$('user').value.toLowerCase()===ME;
 $('pgn').value=ls.get('cr_pgn')||'';
 $('stars').innerHTML=STARS.map(([n,u])=>`<button class="chip" data-u="${esc(u)}">${esc(n)}</button>`).join('');
-$('stars').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('user').value=b.dataset.u;syncMe();findGames()};
+$('stars').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('user').value=b.dataset.u;STARV=true;syncMe();STARV=false;findGames()};
 $('findBtn').onclick=findGames;
-const syncMe=()=>{const v=$('user').value.trim().toLowerCase();$('isMe').checked=!!v&&v===ME};
+const syncMe=()=>{const v=$('user').value.trim().toLowerCase();$('isMe').checked=!!v&&(v===ME||(!ME&&!STARV))};let STARV=false;
 $('user').addEventListener('input',syncMe);
 $('isMe').onchange=()=>{const v=$('user').value.trim().toLowerCase();if($('isMe').checked&&v)ME=v;else if(v===ME)ME='';ls.set('cr_me',ME);
   if(G){G.ex=[];summary();moveCard()}if(GAMES.length){renderGames();renderIns()}};
@@ -1262,12 +1291,12 @@ function flipBoard(){
 }
 $('fl').onclick=flipBoard;
 $('batchBtn').onclick=batch;
-$('insBody').onclick=e=>{if(e.target.id==='pzBtn')startPuzzles();if(e.target.id==='stOpen')openStats()};
+$('insBody').onclick=e=>{const t=e.target.closest('button');if(!t)return;if(t.dataset.wk)startPuzzles(t.dataset.wk,15);if(t.id==='planBtn')planStart();if(t.id==='pzBtn')startPuzzles();if(t.id==='stOpen')openStats()};
 document.addEventListener('keydown',e=>{if($('rev').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowLeft'){step(-1);e.preventDefault()}if(e.key==='ArrowRight'){step(1);e.preventDefault()}if(e.key==='f'||e.key==='F')flipBoard();});
 const ro=new ResizeObserver(()=>{if(G&&!$('rev').hidden)graph()});ro.observe($('gr'));
 if(window.claude&&claude.use)claude.use('sample').then(s=>{sample=s;if(G&&!R&&!V){moveCard();if(G.done)$('coachCard').hidden=false}}).catch(()=>{});
 applySet();setPlat(PLAT);acctInit();
-if(location.hostname==='localhost')window.__fz={R:()=>R};
+if(location.hostname==='localhost')window.__fz={R:()=>R,G:()=>G,ex:i=>explainMove(G,i)};
 {const q=new URLSearchParams(location.search),g=q.get('g'),pk=q.get('p'),m=q.get('m');
  if(g||pk){try{history.replaceState(null,'',location.pathname)}catch(e){}
    if(g)setTimeout(()=>openLink(g,q.get('u')||'',m),0);else unpackPgn(pk).then(t=>start(t,true,'',m)).catch(()=>{$('err').textContent='That shared link looks broken.'})}

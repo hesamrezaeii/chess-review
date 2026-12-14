@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ferzly — find the move that lost the game</title>
+<title>Ferzly — your personal chess improvement platform</title>
 <meta name="claude:search" content="Ferzly is a chess game review app: type a chess.com username to list your games, or paste a PGN, and a Stockfish engine running in the browser rates every move from Brilliant to Blunder. It has a dark arena look with an animated board, evaluation bar and graph, best-move arrows, step-through engine lines and accuracy scores, much like chess.com Game Review or lichess analysis.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b1210">
@@ -74,6 +74,9 @@ header button{white-space:nowrap}@media(max-width:520px){#newBtn{display:none}.l
 </div></div>
 
 <style>
+@media(max-width:759px){#hero .demo{display:none}#hero{padding-bottom:8px}}
+.story{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}.story .fc{position:relative}.story .vis{height:auto;min-height:110px;padding:14px}.num{position:absolute;top:12px;left:14px;width:28px;height:28px;border-radius:50%;background:var(--acc);color:#fff;font:800 14px Sora,sans-serif;display:flex;align-items:center;justify-content:center;z-index:1}
+.also{color:var(--mut);font-size:14px;margin:6px 0 0}.also b{color:var(--ink)}
 #hero{overflow:hidden;background:radial-gradient(ellipse at 80% 20%,#1b3a2c 0,transparent 60%),var(--bg)}
 #hero .wrap{display:grid;gap:28px;padding-block:36px 28px;align-items:center;grid-template-columns:minmax(0,1fr)}
 @media(min-width:860px){#hero .wrap{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);padding-block:56px 40px}}
@@ -99,10 +102,10 @@ header button{white-space:nowrap}@media(max-width:520px){#newBtn{display:none}.l
 </style>
 <section id="hero"><div class="wrap">
   <div>
-    <h1>Find the move that <em>lost</em> the game.</h1>
-    <p>Type a chess.com username. Ferzly rates every move from Brilliant to Blunder, explains why, finds your patterns across games, and turns your mistakes into puzzles.</p>
-    <div class="stats"><div><b>9</b><span>move ratings</span></div><div><b>Stockfish 19</b><span>on your device</span></div><div><b>Free</b><span>no limits</span></div></div>
-    <a href="#feat" id="featLink" class="flink">See what it does ↓</a> <button id="instBtn" class="go" hidden>Install Ferzly</button><p id="iosTip" hidden>Install it: tap Share, then <b>Add to Home Screen</b>.</p>
+    <p class="eyebrow">Your personal chess improvement platform</p>
+    <h1>Find out why you <em>lost</em>. Then stop losing that way.</h1>
+    <p>Enter your chess.com username. Ferzly reviews your latest game, shows the moves that cost you and what to play instead, and turns your mistakes into training.</p>
+    <a href="#feat" id="featLink" class="flink">How it works ↓</a> <button id="instBtn" class="go" hidden>Install Ferzly</button><p id="iosTip" hidden>Install it: tap Share, then <b>Add to Home Screen</b>.</p>
   </div>
   <div class="demo" aria-hidden="true"><div class="g"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="dp dk2 bk"><span class="g">♚︎</span></div><div class="dp dn bn"><span class="g">♞︎</span></div><div class="dp dq wq"><span class="g">♛︎</span></div>
@@ -113,6 +116,10 @@ header button{white-space:nowrap}@media(max-width:520px){#newBtn{display:none}.l
 
 <style>
 #inp .wrap{padding-block:8px 48px;display:grid;gap:14px}#inp .wrap>*,#ins .wrap>*,#comm .wrap>*{width:100%;max-width:880px}
+.lbl{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}.lbl .seg button{min-height:32px;padding:0 10px;font-size:13px}
+.ask{display:flex;gap:8px;flex-wrap:wrap}.ask input{flex:1 1 220px;font-size:18px;min-height:54px}.ask .go{flex:0 1 auto;min-height:54px;font-size:17px;padding:0 22px}
+.opts summary{min-height:36px;font-size:14px;color:var(--mut)}.opts{border-top:0;padding-top:0}
+.eyebrow{margin:0 0 10px!important;font-size:13px!important;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--go)!important}
 .find{background:var(--pan);border:1px solid var(--line);border-radius:20px;padding:20px;display:grid;gap:14px;box-shadow:0 20px 60px -30px #000;animation:up .6s .25s both}
 label{font-weight:600;font-size:15px}
 textarea{width:100%;min-height:180px;border-radius:12px;border:1px solid var(--line);background:var(--pan2);padding:12px;font-family:ui-monospace,Menlo,monospace;font-size:14px}
@@ -156,14 +163,11 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 </style>
 <section id="inp"><div class="wrap">
   <div class="find">
-  <div class="seg plat" id="plat"><button data-p="cc">chess.com</button><button data-p="li">lichess</button></div>
-  <div class="row">
-    <div><label for="user" id="userL">chess.com username</label><input id="user" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Any chess.com username"><label class="meck"><input type="checkbox" id="isMe"> This is my account</label></div>
-    <div><label for="depth">Engine strength</label><select id="depth"><option value="q">Quick (~0.3 s a move)</option><option value="s" selected>Standard (~1 s a move)</option><option value="d">Deep (~2.5 s a move)</option></select></div>
-  </div>
-  <div id="starsWrap"><span class="how">Or look at a top player:</span><div class="chips" id="stars"></div></div>
-  <p class="how" style="margin:0">Have a game link? Paste it into the username box or the PGN box.</p>
-  <div class="row"><button class="go" id="findBtn">Find games</button></div>
+  <div class="lbl"><label for="user" id="userL">Your chess.com username</label><div class="seg plat" id="plat" aria-label="Site"><button data-p="cc">chess.com</button><button data-p="li">lichess</button></div></div>
+  <div class="ask"><input id="user" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. Hikaru" enterkeyhint="go"><button class="go" id="findBtn">Analyze my games</button></div>
+  <label class="meck"><input type="checkbox" id="isMe"> This is my account</label>
+  <div id="starsWrap"><span class="how">No account? Try a top player:</span><div class="chips" id="stars"></div></div>
+  <details class="opts"><summary>Options</summary><div class="fgrid"><label>Analysis depth<select id="depth"><option value="q">Quick (~0.3 s a move)</option><option value="s" selected>Standard (~1 s a move)</option><option value="d">Deep (~2.5 s a move)</option></select></label></div><p class="how">Tip: you can also paste a chess.com or lichess game link into the username box.</p></details>
   </div>
   <div id="dash" hidden></div>
   <div class="ghead" id="gHead" hidden><h2 id="gTitle">Recent games</h2><div class="hr"><button id="starBtn" class="mini" hidden>☆ Favourite</button><button id="allToggle" class="mini"></button></div></div>
@@ -187,7 +191,7 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
   <div id="games"></div>
   <button id="showMore" hidden>Show more</button>
   <div class="acts"><button id="moreBtn" hidden>Load older games</button><button id="allBtn" hidden>Load entire history</button></div>
-  <details id="pgnBox"><summary>Or paste a PGN</summary>
+  <details id="pgnBox"><summary>Have a PGN? Paste it here</summary>
   <div style="display:grid;gap:10px;margin-top:8px">
   <p class="how">In the chess.com app open the game, tap <b>Share → PGN → Copy</b>, then paste it here.</p>
   <textarea id="pgn" spellcheck="false" aria-label="PGN" placeholder='[White "…"]&#10;[Black "…"]&#10;&#10;1. e4 e5 2. Nf3 …'></textarea>
@@ -209,6 +213,13 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 .spark{width:100%;height:60px;display:block;background:var(--pan);border-radius:12px}
 .tip{background:var(--pan2);border-left:4px solid var(--acc);border-radius:10px;padding:12px 14px;margin:6px 0 0}
 #insMsg{margin:0;color:var(--mut);font-size:15px}
+.prof{display:grid;gap:14px}.prof h3{margin:6px 0 0}
+.wk{list-style:none;counter-reset:w;padding:0;margin:0;display:grid;gap:10px}
+.wk li{counter-increment:w;display:flex;gap:12px;align-items:flex-start;justify-content:space-between;background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:14px 16px}
+.wk li>div{flex:1;min-width:0}.wk li b{font-size:17px}.wk li b::before{content:counter(w)'. ';color:var(--acc)}.wk small{display:block;color:var(--mut);font-size:13px;margin-top:2px}.wk p{margin:6px 0 0}.wk button{flex:none}
+.plan{background:linear-gradient(160deg,#173326,var(--pan) 70%);border:1px solid #2c5a43;border-radius:18px;padding:16px}.plan h3{margin:0}.plan ol{margin:10px 0;padding-left:22px;display:grid;gap:4px}
+.cta{background:var(--pan);border:1px solid var(--line);border-radius:18px;padding:16px}.cta p{margin:0}
+.more2{border-top:1px solid var(--line)}
 </style>
 <section id="ins" hidden><div class="wrap">
   <h2>Patterns for <span id="insWho" style="color:var(--acc)"></span></h2>
@@ -274,6 +285,7 @@ details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer
 .tag{display:inline-block;color:#fff;border-radius:6px;padding:1px 8px;font-size:14px;font-weight:800;margin-left:6px;vertical-align:2px;animation:pop .35s both}
 .ok{color:var(--go)}.no{color:var(--acc)}
 .why{background:var(--pan2);border-radius:12px;padding:10px 12px}
+.coach{display:grid;gap:10px;margin:8px 0}.coach>div{background:var(--pan2);border-radius:12px;padding:10px 12px;border-left:4px solid var(--acc)}.coach>div:nth-child(2){border-left-color:#e0a800}.coach .fx{border-left-color:var(--go)}.coach h4{margin:0 0 2px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut)}.coach p{margin:0}
 .clk{color:var(--mut);font-size:15px}.clk.hot{color:#ff9f3a;font-weight:600}
 #ai{white-space:pre-wrap;border-left:3px solid var(--acc);padding-left:12px;margin-top:10px}
 .acc2{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;text-align:center}
@@ -396,23 +408,19 @@ details.card summary{cursor:pointer;font-weight:600}
 .st b{display:block;font-size:17px}.st span{color:var(--mut);font-size:15px}
 </style>
 <section id="feat"><div class="wrap">
-  <div><h2>What Ferzly <em>does</em></h2><p class="lead">A full game review, plain-language explanations, and practice built from your own mistakes. Free, no daily limit, and the engine runs on your device.</p></div>
-  <div class="steps"><div class="st"><div><b>Type a username</b><span>Yours, or any player on chess.com.</span></div></div><div class="st"><div><b>Pick a game</b><span>Every move gets rated in about a minute.</span></div></div><div class="st"><div><b>Learn and practise</b><span>See why moves fail, then fix them as puzzles.</span></div></div></div>
-  <div class="fg">
-    <div class="fc"><div class="vis"><span class="ic" style="background:#1baaa6">!!</span><span class="ic" style="background:#5c8bb0;animation-delay:.1s">!</span><span class="ic" style="background:#81b64c;animation-delay:.2s">★</span><span class="ic" style="background:#e0a800;animation-delay:.3s">?!</span><span class="ic" style="background:#ca3431;animation-delay:.4s">??</span></div><h3>Every move rated</h3><p>Brilliant to Blunder, plus Book moves, accuracy and an estimated game rating for both players.</p></div>
-    <div class="fc"><div class="vis"><div class="bub"><b>Why:</b> your knight on f6 can simply be taken. After Bxf6 you're down a piece.</div></div><h3>Explains why</h3><p>Plain-language reasons: hanging pieces, forks, missed mates and missed wins.</p></div>
-    <div class="fc"><div class="vis"><div class="mb"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><svg viewBox="0 0 88 88"><line x1="11" y1="77" x2="66" y2="22" stroke="#3ccf7e" stroke-width="5" stroke-linecap="round"/></svg></div><span class="pill" style="background:var(--go);color:#06140d">★ Best: Bxf7+</span></div><h3>Best line, played out</h3><p>Step through the engine's line, or drag pieces to test your own idea with a live evaluation.</p></div>
-    <div class="fc"><div class="vis" style="flex-direction:column"><b style="font-size:15px">Find the better move</b><span class="pill" style="background:var(--go);color:#06140d">✓ Solved: Nxe5</span></div><h3>Mistakes become puzzles</h3><p>Retry any error right away, or practise every mistake from all your analyzed games.</p></div>
-    <div class="fc"><div class="vis"><div class="hb"><div>Opening<span style="--w:30%"></span></div><div>Middlegame<span style="--w:85%"></span></div><div>Endgame<span style="--w:55%"></span></div></div></div><h3>Patterns across games</h3><p>Where you go wrong, which openings cost you points, your accuracy trend and your biggest leak.</p></div>
-    <div class="fc"><div class="vis"><div class="tb"><i style="--h:30%"></i><i style="--h:55%"></i><i style="--h:20%"></i><i style="--h:90%;background:#ca3431"></i><i style="--h:40%"></i><i style="--h:12%;background:#ff9f3a"></i><i style="--h:8%;background:#ff9f3a"></i><i style="--h:6%;background:#ca3431"></i></div></div><h3>Clock analysis</h3><p>Time spent on every move, and which blunders happened in time trouble.</p></div>
-    <div class="fc"><div class="vis"><div class="sb"><div>Search: shar</div><div><mark>shar</mark>k19130 · 12 games</div></div></div><h3>Smart game search</h3><p>Find any opponent from a few letters, and filter by time control, result, colour, opening and more.</p></div>
-    <div class="fc"><div class="vis" style="flex-direction:column"><b style="font:800 26px Sora,sans-serif">Ferzly<span style="background:var(--acc);color:#fff;font-size:11px;border-radius:5px;padding:1px 4px;vertical-align:12px">♛︎</span></b><span class="how">Install · Works offline · Private</span></div><h3>Yours, on your phone</h3><p>Install it like an app. Your games and analysis stay on your device.</p></div>
+  <div><h2>From one game to a <em>better player</em></h2><p class="lead">Game analysis is where it starts. Improving is the point.</p></div>
+  <div class="story">
+    <div class="fc"><span class="num">1</span><div class="vis"><span class="ic" style="background:#1baaa6">!!</span><span class="ic" style="background:#81b64c;animation-delay:.1s">★</span><span class="ic" style="background:#e0a800;animation-delay:.2s">?!</span><span class="ic" style="background:#ca3431;animation-delay:.3s">??</span></div><h3>Find out why you lost</h3><p>Every move rated, with accuracy and a game rating. The turning points jump out at once.</p></div>
+    <div class="fc"><span class="num">2</span><div class="vis" style="flex-direction:column;align-items:stretch;gap:6px;font-size:13px;text-align:left"><div class="bub"><b>What happened:</b> you left your knight undefended.</div><div class="bub" style="border-color:#e0a800"><b>Why:</b> it can be taken for free.</div><div class="bub" style="border-color:var(--go)"><b>Better:</b> Nd2, played out move by move.</div></div><h3>Understand the critical mistakes</h3><p>What happened, why it was a mistake, and what to play instead, with the line on the board.</p></div>
+    <div class="fc"><span class="num">3</span><div class="vis" style="flex-direction:column"><b style="font-size:15px">Find the better move</b><span class="pill" style="background:var(--go);color:#06140d">✓ Solved: Nxe5</span></div><h3>Practise those mistakes</h3><p>Your own errors come back as puzzles, so the same mistake costs you less next time.</p></div>
+    <div class="fc"><span class="num">4</span><div class="vis"><div class="hb"><div>Opening<span style="--w:85%"></span></div><div>Middlegame<span style="--w:70%"></span></div><div>Endgame<span style="--w:38%"></span></div></div></div><h3>Discover your patterns</h3><p>Your chess profile: accuracy by phase, your 3 biggest weaknesses and a 15-minute daily plan.</p></div>
   </div>
+  <p class="also"><b>Also:</b> clock analysis · statistics and monthly trends · smart game search · lichess support · works offline, free, engine runs on your device</p>
 </div></section>
 
 <footer style="border-top:1px solid var(--line);padding:20px 16px;text-align:center;color:var(--mut);font-size:13px">Ferzly is named after the <i>ferz</i>, the Persian ancestor of the chess queen and the king’s advisor. · Engine: Stockfish 19 (GPL v3) via stockfish.js · Openings: lichess chess-openings (CC0) · Not affiliated with chess.com</footer>
 <script src="chess.js?v=3"></script>
 <script src="config.js?v=1"></script>
-<script src="app.js?v=26"></script>
+<script src="app.js?v=28"></script>
 </body>
 </html>
